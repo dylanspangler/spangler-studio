@@ -21,17 +21,19 @@ export default async function PayPage({
   if (query.session_id && process.env.STRIPE_SECRET_KEY) {
     await confirmStripeSession(token, query.session_id).catch(() => null);
   }
-  const invoice = await get<InvoiceSummaryData>(
+  const invoice = await get<InvoiceSummaryData & { pipeline_kind: string | null }>(
     `SELECT i.*, COALESCE(json_extract(ct.snapshot_json, '$.clientName'), trim(c.first_name || ' ' || c.last_name)) AS name,
-       json_extract(ct.snapshot_json, '$.eventDate') AS event_date, json_extract(ct.snapshot_json, '$.venue') AS venue
-     FROM invoices i JOIN contacts c ON c.id = i.contact_id LEFT JOIN contracts ct ON ct.id=i.contract_id WHERE i.token = ?`,
+       COALESCE(json_extract(ct.snapshot_json, '$.eventDate'), d.event_date) AS event_date,
+       COALESCE(json_extract(ct.snapshot_json, '$.venue'), d.venue) AS venue, p.kind AS pipeline_kind
+     FROM invoices i JOIN contacts c ON c.id = i.contact_id LEFT JOIN contracts ct ON ct.id=i.contract_id
+       LEFT JOIN deals d ON d.id = i.deal_id LEFT JOIN pipelines p ON p.id = d.pipeline_id WHERE i.token = ?`,
     [token],
   );
   if (!invoice) notFound();
   return (
     <div className="min-h-screen bg-[#f6f4f1] px-4 py-8 sm:py-14">
       <div className="mx-auto max-w-2xl space-y-4">
-      <InvoiceSummary invoice={invoice} />
+      <InvoiceSummary invoice={invoice} brand={!invoice.pipeline_kind || invoice.pipeline_kind === "wedding" ? "DS Wedding Films" : "Spangler Media"} />
       <PayPanel
         token={token}
         status={invoice.status}

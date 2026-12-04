@@ -102,18 +102,18 @@ export function ContactTools({
       >
         <h2 className="font-medium">Contact</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field><FieldLabel>First name</FieldLabel><Input name="firstName" defaultValue={firstName} /></Field>
-          <Field><FieldLabel>Last name</FieldLabel><Input name="lastName" defaultValue={lastName} /></Field>
-          <Field><FieldLabel>Email</FieldLabel><Input name="email" defaultValue={email} /></Field>
-          <Field><FieldLabel>Phone</FieldLabel><Input name="phone" defaultValue={phone} /></Field>
-          <Field><FieldLabel>Company</FieldLabel><Input name="company" defaultValue={company} /></Field>
-          <Field><FieldLabel>Tags</FieldLabel><Input value={tagText} onChange={(event) => setTagText(event.target.value)} /></Field>
+          <Field><FieldLabel>First name</FieldLabel><Input aria-label="First name" name="firstName" defaultValue={firstName} /></Field>
+          <Field><FieldLabel>Last name</FieldLabel><Input aria-label="Last name" name="lastName" defaultValue={lastName} /></Field>
+          <Field><FieldLabel>Email</FieldLabel><Input aria-label="Email" name="email" defaultValue={email} /></Field>
+          <Field><FieldLabel>Phone</FieldLabel><Input aria-label="Phone" name="phone" defaultValue={phone} /></Field>
+          <Field><FieldLabel>Company</FieldLabel><Input aria-label="Company" name="company" defaultValue={company} /></Field>
+          <Field><FieldLabel>Tags</FieldLabel><Input aria-label="Tags, separated by commas" value={tagText} onChange={(event) => setTagText(event.target.value)} /></Field>
         </div>
         <div className="flex flex-col gap-2">
           {fieldRows.map(([key, value], index) => (
             <div key={`${key}-${index}`} className="grid gap-2 sm:grid-cols-2">
-              <Input name={`key-${index}`} defaultValue={key} />
-              <Input name={`value-${index}`} defaultValue={value} />
+              <Input aria-label="Custom field name" name={`key-${index}`} defaultValue={key} />
+              <Input aria-label="Custom field value" name={`value-${index}`} defaultValue={value} />
             </div>
           ))}
           <Button type="button" variant="outline" onClick={() => setFieldRows((rows) => [...rows, ["", ""]])}>Add custom field</Button>
@@ -150,8 +150,8 @@ export function ContactTools({
           }}
         >
           <h2 className="font-medium sm:col-span-2">Deal value</h2>
-          <Field><FieldLabel>Amount</FieldLabel><Input name="value" defaultValue={dealValue} /></Field>
-          <Field><FieldLabel>Package</FieldLabel><Input name="packageName" defaultValue={packageName} /></Field>
+          <Field><FieldLabel>Amount</FieldLabel><Input aria-label="Deal amount" name="value" defaultValue={dealValue} /></Field>
+          <Field><FieldLabel>Package</FieldLabel><Input aria-label="Package" name="packageName" defaultValue={packageName} /></Field>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button type="submit" variant="secondary">Update value</Button>
             <Button type="button" variant="outline" onClick={() => void run({ action: "send-contract", dealId })}>Send agreement</Button>

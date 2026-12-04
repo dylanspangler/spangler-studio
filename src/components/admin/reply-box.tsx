@@ -108,7 +108,7 @@ export function ReplyBox({
             Venue {deal?.venue || "not on the deal yet"}. Wedding date {deal?.eventDate || "not on the deal yet"}. Both fill in at the top of the contract.
           </p>
           <label className="text-sm">Total payment
-            <Input value={total} onChange={(event) => applyTotal(event.target.value)} inputMode="decimal" />
+            <Input aria-label="Total" value={total} onChange={(event) => applyTotal(event.target.value)} inputMode="decimal" />
           </label>
           <label className="text-sm">Package
             <select
@@ -128,7 +128,7 @@ export function ReplyBox({
             </select>
           </label>
           {packageChoice === "__custom" ? (
-            <Input value={customItems} onChange={(event) => setCustomItems(event.target.value)} placeholder="What is included" />
+            <Input aria-label="What is included" value={customItems} onChange={(event) => setCustomItems(event.target.value)} placeholder="What is included" />
           ) : null}
           <label className="text-sm">Deposit, due on signing
             <Input value={deposit} onChange={(event) => setDeposit(event.target.value)} inputMode="decimal" />

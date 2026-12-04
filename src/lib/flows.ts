@@ -1,3 +1,4 @@
+import { clientDetails } from "./dates";
 import { randomBytes } from "node:crypto";
 import { agreementSnapshot, type AgreementSnapshot } from "./agreement-snapshot";
 import { filmUrl } from "./delivery";
@@ -1306,7 +1307,7 @@ export async function sendEstimate(input: { dealId: string; catalogIds: string[]
   const id = newId();
   const packageName = packageItem?.name ?? deal.package_name;
   const createdAt = now();
-  const packageDetails = items.map((item) => item.details || item.name).filter(Boolean).join("; ");
+  const packageDetails = items.map((item) => clientDetails(item.details) || item.name).filter(Boolean).join("; ");
   const deposit = input.depositCents ?? depositCents(total);
   if (!Number.isSafeInteger(deposit) || deposit < 1 || deposit > total) {
     throw new Error("Enter a booking deposit greater than zero and no more than the estimate total.");
@@ -1322,8 +1323,8 @@ export async function sendEstimate(input: { dealId: string; catalogIds: string[]
       args: [id, contact.id, deal.id, token, `${packageName} — ${deal.title}`, input.notes?.trim() ?? "", total, createdAt, createdAt, JSON.stringify(pricing)],
     },
     ...items.map((item) => ({
-      sql: "INSERT INTO estimate_lines (id, estimate_id, name, amount_cents, quantity) VALUES (?, ?, ?, ?, 1)",
-      args: [newId(), id, item.name, item.price_cents],
+      sql: "INSERT INTO estimate_lines (id, estimate_id, name, amount_cents, quantity, details) VALUES (?, ?, ?, ?, 1, ?)",
+      args: [newId(), id, item.name, item.price_cents, item.details ?? ""],
     })),
     {
       sql: "UPDATE deals SET value_cents = ?, package_name = ?, package_details = ?, deposit_cents = ?, updated_at = ? WHERE id = ?",

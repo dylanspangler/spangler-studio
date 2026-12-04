@@ -305,6 +305,14 @@ export async function ensureDb() {
         amount_cents INTEGER NOT NULL,
         quantity INTEGER NOT NULL DEFAULT 1
       )`);
+      const lineColumns = await db.execute("PRAGMA table_info(estimate_lines)");
+      if (!lineColumns.rows.some((column) => column.name === "details")) {
+        try {
+          await db.execute("ALTER TABLE estimate_lines ADD COLUMN details TEXT NOT NULL DEFAULT ''");
+        } catch (error) {
+          if (!(error instanceof Error) || !error.message.includes("duplicate column name")) throw error;
+        }
+      }
       await db.execute(`CREATE TABLE IF NOT EXISTS stage_rules (
         key TEXT PRIMARY KEY,
         name TEXT NOT NULL,

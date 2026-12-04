@@ -1,7 +1,15 @@
 import { invoiceTotals, type InvoiceDetails } from "@/lib/invoice-details";
 import { formatMoney } from "@/lib/money";
+import { clientDate } from "@/lib/dates";
 
-export function InvoiceSummary({ invoice }: { invoice: {
+function statusLabel(status: string, dueAt: string | null) {
+  if (status === "paid") return { text: "Paid", tone: "bg-emerald-50 text-emerald-800" };
+  if (status === "void" || status === "cancelled") return { text: "Cancelled", tone: "bg-muted text-muted-foreground" };
+  if (dueAt && Date.parse(dueAt) < Date.now()) return { text: "Past due", tone: "bg-amber-50 text-amber-900" };
+  return { text: "Due", tone: "bg-sky-50 text-[#0c5270]" };
+}
+
+export function InvoiceSummary({ invoice, brand = "DS Wedding Films" }: { brand?: string; invoice: {
   title: string;
   name: string;
   event_date?: string | null;
@@ -13,19 +21,20 @@ export function InvoiceSummary({ invoice }: { invoice: {
 } }) {
   const details = invoice.details_json ? JSON.parse(invoice.details_json) as InvoiceDetails : null;
   const totals = details && invoiceTotals(details.items, details.taxRate, details.cardFeeRate);
+  const label = statusLabel(invoice.status, invoice.due_at);
 
   return (
     <article className="overflow-hidden rounded-xl border bg-card text-card-foreground">
-      <header className="bg-[#14283f] px-5 py-6 text-white sm:px-7">
-        <p className="text-sm text-slate-200">DS Wedding Films</p>
+      <header className="bg-[#0c5270] px-5 py-6 text-white sm:px-7">
+        <p className="text-sm text-slate-200">{brand}</p>
         <h1 className="invoice-heading mt-2 font-heading text-3xl">{invoice.title}</h1>
         <p className="mt-3 text-sm text-slate-200">Billed to {invoice.name}</p>
-        {(invoice.event_date || invoice.venue) && <p className="text-sm text-slate-200">{[invoice.event_date, invoice.venue].filter(Boolean).join(" · ")}</p>}
+        {(invoice.event_date || invoice.venue) && <p className="text-sm text-slate-200">{[clientDate(invoice.event_date), invoice.venue].filter(Boolean).join(" · ")}</p>}
       </header>
       <div className="space-y-5 px-5 py-6 sm:px-7">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{invoice.due_at ? `Due ${invoice.due_at.slice(0, 10)}` : "No due date"}</span>
-          <span className="rounded-full bg-muted px-3 py-1 capitalize">{invoice.status}</span>
+          <span>{invoice.status === "paid" ? "Thank you for your payment." : invoice.due_at ? `Due ${clientDate(invoice.due_at)}` : "Due on receipt"}</span>
+          <span className={`rounded-full px-3 py-1 font-medium ${label.tone}`}>{label.text}</span>
         </div>
         {details && (
           <ul className="divide-y border-y" aria-label="Invoice line items">

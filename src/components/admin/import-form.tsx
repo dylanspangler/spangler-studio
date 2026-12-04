@@ -27,7 +27,7 @@ export function ImportForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-      <Input type="file" name="file" accept=".csv,text/csv" required />
+      <Input type="file" aria-label="Contacts CSV file" name="file" accept=".csv,text/csv" required />
       <Button type="submit" disabled={pending}>{pending ? "Importing…" : "Import contacts"}</Button>
       {message ? <p className="text-sm">{message}</p> : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
