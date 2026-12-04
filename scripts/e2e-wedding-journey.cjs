@@ -1,5 +1,5 @@
 // A wedding client's whole path through the real pages, with the CRM's records checked after each step.
-// Run against a started app: node scripts/e2e-wedding-journey.cjs <folder holding s.db> <screenshot folder>. Needs ADMIN_PASSWORD=x-pass-12345.
+// Run against a started app: node <this file> <folder holding s.db> <screenshot folder>. Needs ADMIN_PASSWORD=x-pass-12345.
 const { chromium } = require('playwright');
 const { createClient } = require('@libsql/client');
 const base = 'http://127.0.0.1:4399';

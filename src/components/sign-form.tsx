@@ -49,7 +49,7 @@ export function SignForm({ token, signed, embedded = false }: { token: string; s
         {celebrate ? (
           <SuccessMoment
             title="Agreement signed"
-            message={`Thank you${name.trim() ? `, ${name.trim().split(/\s+/)[0]}` : ""}. Your signature is saved with the agreement, and your date is one step from being held.`}
+            message={`Thank you${name.trim() ? `, ${name.trim().split(/\s+/)[0]}` : ""}. Your signature is saved with the agreement.${invoice ? " The last step is your deposit." : ""}`}
             next={invoice ? { href: `/pay/${invoice}`, label: "Continue to your deposit", autoSeconds: 5 } : undefined}
             onClose={() => setCelebrate(false)}
             closeLabel={invoice ? "Stay on the agreement" : "Done"}

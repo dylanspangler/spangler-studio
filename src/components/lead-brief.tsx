@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { intake, type Service } from "@/lib/intake";
+import { AnimatedCheck } from "./success-moment";
 
 export function LeadBrief({service, preview}: {service: Service; preview: boolean}) {
   const [lead,setLead]=useState("");
@@ -27,7 +28,7 @@ export function LeadBrief({service, preview}: {service: Service; preview: boolea
   }
   return <main className="brief"><div className="brief-intro"><div className="brief-brand">{page.brand}</div>
     <h1>{page.title}</h1><p>{page.description}</p></div>
-    {status==="done" ? <section className="brief-form" role="status"><h2>Inquiry received</h2><p>{preview ? "Demo inquiry saved for this browser session. See the follow-up queue on the dashboard." : "Thanks for sharing the details. Dylan has your project brief."}</p>{service==="wedding" && <a className="underline" href={lead?"/book?lead="+encodeURIComponent(lead):"/book"}>Pick a consultation time</a>}{preview && <a className="underline" href="/admin/#follow-ups">Open dashboard queue</a>}</section> :
+    {status==="done" ? <section className="brief-form text-center" role="status"><AnimatedCheck size={72} /><h2 className="success-rise" style={{animationDelay:"0.5s"}}>Inquiry received</h2><p className="success-rise" style={{animationDelay:"0.6s"}}>{preview ? "Demo inquiry saved for this browser session. See the follow-up queue on the dashboard." : "Thanks for sharing the details. Dylan has your project brief."}</p>{service==="wedding" && <a className="underline" href={lead?"/book?lead="+encodeURIComponent(lead):"/book"}>Pick a consultation time</a>}{preview && <a className="underline" href="/admin/#follow-ups">Open dashboard queue</a>}</section> :
     <form className="brief-form" onSubmit={submit}><h2>Project details</h2>
       <label>Your name<input required name="fullName" autoComplete="name" minLength={2}/></label>
       <label>Email<input required name="email" type="email" autoComplete="email"/></label>

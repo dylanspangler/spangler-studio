@@ -251,7 +251,11 @@ export async function sendTemplate(
   extra: Record<string, string> = {},
   append = "",
 ) {
-  const template = await get<{ subject: string; body: string }>("SELECT subject, body FROM email_templates WHERE key = ?", [key]);
+  // Commercial and real-estate clients get the Spangler Media version of a template when one exists.
+  const pipeline = deal ? await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [deal.pipeline_id]) : null;
+  const media = pipeline != null && pipeline.kind !== "wedding";
+  const template = (media ? await get<{ subject: string; body: string }>("SELECT subject, body FROM email_templates WHERE key = ?", [`${key}_media`]) : null)
+    ?? await get<{ subject: string; body: string }>("SELECT subject, body FROM email_templates WHERE key = ?", [key]);
   if (!template) throw new Error(`Missing email template ${key}`);
   const vars = await templateVars(contact, deal, extra);
   const subject = mergeTemplate(template.subject, vars);
@@ -401,6 +405,9 @@ export async function createLead(input: {
       await scheduleNurture(deal, contact.id);
       await sendTemplate("inquiry_received", contact, deal);
     }
+  } else if (!input.silent && (await workflowEnabled("inquiry_followups"))) {
+    // A thank-you so commercial and real-estate clients know the request arrived; a mail problem never loses the inquiry.
+    await sendTemplate("inquiry_received", contact, deal).catch(() => null);
   }
   return { contactId: contact.id, dealId, bookingToken: token, created: true };
 }
@@ -839,7 +846,12 @@ export async function sendContract(
   ) {
     const rule = await stageRuleTarget("contract_sent");
     if (rule !== null || !(await get("SELECT key FROM stage_rules WHERE key = 'contract_sent'"))) {
-      const sent = await get<StageRow>("SELECT * FROM stages WHERE pipeline_id=? AND name=?", [deal.pipeline_id, rule || "Contract Sent"]);
+      // Pipelines without a Contract Sent stage use their own equivalent (Real Estate: Quote Sent).
+      const sent = await get<StageRow>(
+        `SELECT * FROM stages WHERE pipeline_id=? AND name IN (?, 'Contract Sent', 'Quote Sent', 'Proposal Sent')
+         ORDER BY CASE name WHEN ? THEN 0 WHEN 'Contract Sent' THEN 1 WHEN 'Quote Sent' THEN 2 ELSE 3 END LIMIT 1`,
+        [deal.pipeline_id, rule || "Contract Sent", rule || "Contract Sent"],
+      );
       if (sent) await moveDeal(current.id, sent.id, "Contract sent.");
     }
   }

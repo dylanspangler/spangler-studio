@@ -33,6 +33,18 @@ export async function backfillStudio() {
       "Hi {{first_name}},\n\nA year ago today was your wedding. Happy anniversary to you both.\n\nIt might be a good night to watch your film again: {{delivery_url}}\n\nIf friends of yours are planning a wedding, I would be grateful if you passed my name along.\n\nDylan",
     ],
   );
+  // Spangler Media versions, sent to commercial and real-estate clients instead of the wedding wording.
+  await rawRun(
+    `INSERT OR IGNORE INTO email_templates (key, name, subject, body) VALUES
+     ('contract_ready_media', 'Spangler Media: agreement ready', 'Your agreement with Spangler Media is ready to sign', ?),
+     ('contract_signed_media', 'Spangler Media: agreement signed', 'Signed. Your deposit invoice is inside', ?),
+     ('inquiry_received_media', 'Spangler Media: inquiry received', 'Thanks for reaching out to Spangler Media', ?)`,
+    [
+      "Hi {{first_name}},\n\nYour agreement for {{package_name}} is ready to review and sign:\n{{contract_url}}\n\nIt covers the services, the total of {{total}}, and the deposit of {{deposit}}. Once it's signed, your deposit invoice opens right away.\n\nAny questions, just reply here.\n\nDylan\nSpangler Media",
+      "Hi {{first_name}},\n\nThanks for signing. Your shoot is reserved once the deposit of {{deposit}} is paid:\n{{invoice_url}}\n\nI'll confirm the details and anything I need from you before the day.\n\nDylan\nSpangler Media",
+      "Hi {{first_name}},\n\nThanks for reaching out. I have your project details and will reply with availability and next steps.\n\nDylan\nSpangler Media",
+    ],
+  );
   if (!(await has("SELECT COUNT(*) AS c FROM settings WHERE key = 'availability'"))) {
     await rawRun("INSERT INTO settings (key, value) VALUES ('availability', ?)", [JSON.stringify(DEFAULT_AVAILABILITY)]);
   }
