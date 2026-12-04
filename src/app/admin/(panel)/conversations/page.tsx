@@ -1,4 +1,5 @@
 import {ThreadList} from "@/components/admin/thread-list";
+import { shortDate, shortDateTime } from "@/lib/dates";
 import Link from "next/link";
 import { ReplyBox } from "@/components/admin/reply-box";
 import { all, contactName, type ContactRow, type DealRow } from "@/lib/db";
@@ -66,13 +67,13 @@ export default async function ConversationsPage({ searchParams }: { searchParams
                 >
                   <p className="text-xs opacity-80">{message.kind === "note" ? "Note" : message.direction === "inbound" ? "Client" : "You"} · {message.subject}</p>
                   <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
-                  <p className="mt-1 text-xs opacity-70">{message.at.slice(0, 16).replace("T", " ")} · {message.status}</p>
+                  <p className="mt-1 text-xs opacity-70">{shortDateTime(message.at)} · {({ dry_run: "Not emailed: email is not connected yet", sent: "Sent", received: "Received", failed: "Failed to send", delivered: "Delivered" } as Record<string, string>)[message.status] ?? message.status}</p>
                 </article>
               ))}
             </div>
             <div className="px-4 pb-4">
               {deals.length > 1 && <nav aria-label="Project for this reply" className="flex flex-wrap gap-2 pb-2 text-sm">
-                {deals.map(item => <Link key={item.id} aria-current={item.id === deal?.id ? "true" : undefined} className={item.id === deal?.id ? "font-semibold" : "underline"} href={`?c=${active.id}&project=${item.id}`}>{item.title} · {item.event_date || item.venue}</Link>)}
+                {deals.map(item => <Link key={item.id} aria-current={item.id === deal?.id ? "true" : undefined} className={item.id === deal?.id ? "font-semibold" : "underline"} href={`?c=${active.id}&project=${item.id}`}>{item.title} · {shortDate(item.event_date) || item.venue}</Link>)}
               </nav>}
               <ReplyBox key={deal?.id ?? active.id}
                 contactId={active.id}

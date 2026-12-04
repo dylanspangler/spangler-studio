@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shortDate } from "@/lib/dates";
 import { all } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +53,7 @@ export default async function ContractsPage() {
                   <div className="text-xs text-muted-foreground">{contract.title}</div>
                 </td>
                 <td className="px-3 py-2 capitalize">{contract.status}</td>
-                <td className="px-3 py-2">{contract.signed_at ? contract.signed_at.slice(0, 10) : "—"}</td>
+                <td className="px-3 py-2">{contract.signed_at ? shortDate(contract.signed_at) : "—"}</td>
                 <td className="px-3 py-2"><a className="record-open underline" href={`/admin/contracts/${contract.token}`} aria-label={`View contract for ${contract.name}`}>View contract</a></td>
               </tr>
             ))}

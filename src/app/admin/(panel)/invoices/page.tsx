@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shortDate } from "@/lib/dates";
 import { all } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 
@@ -56,7 +57,7 @@ export default async function InvoicesPage() {
                 </td>
                 <td className="px-3 py-2">{formatMoney(invoice.amount_cents)}</td>
                 <td className="px-3 py-2 capitalize">{label(invoice.status, invoice.due_at)}</td>
-                <td className="px-3 py-2">{invoice.due_at ? invoice.due_at.slice(0, 10) : "—"}</td>
+                <td className="px-3 py-2">{invoice.due_at ? shortDate(invoice.due_at) : "—"}</td>
                 <td className="px-3 py-2"><Link className="record-open underline" href={`/admin/invoices/${invoice.id}`} aria-label={`View invoice for ${invoice.name}`}>View invoice</Link></td>
               </tr>
             ))}

@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { all, contactName, get, parseFields, parseTags, type ContactRow, type DealRow } from "@/lib/db";
 import { mergedEmailTemplates } from "@/lib/flows";
 import { formatMoney } from "@/lib/money";
-import { clientDetails } from "@/lib/dates";
+import { clientDetails, shortDate, shortDateTime } from "@/lib/dates";
 import { appUrl } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -105,8 +105,8 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             {deals.length > 1 && (item.id === deal?.id ? <span className="text-sm font-medium">Selected project</span> :
               <Link className="text-sm underline" href={`/admin/contacts/${id}?project=${item.id}`}>Select project</Link>)}
             <p className="text-sm"><span className={`font-medium ${stageTone(item.stage_name)}`}>{item.stage_name}</span> · {formatMoney(item.value_cents)} · {item.package_name || "No package"}</p>
-            <p className="text-sm text-muted-foreground">{item.event_date} {item.venue}</p>
-            <div className="my-3 flex flex-wrap gap-2">{progress.get(item.id)?.steps.map(s=><span className="rounded-md bg-muted p-2 text-xs" key={s.name}>{s.name} · {s.date?.slice(0,10)||"Pending"}</span>)}</div>
+            <p className="text-sm text-muted-foreground">{[shortDate(item.event_date), item.venue].filter(Boolean).join(" · ")}</p>
+            <div className="my-3 flex flex-wrap gap-2">{progress.get(item.id)?.steps.map(s=><span className="rounded-md bg-muted p-2 text-xs" key={s.name}>{s.name} · {shortDate(s.date)||"Pending"}</span>)}</div>
             {progress.get(item.id)?.preference && <p>Package requested: {progress.get(item.id)?.preference}</p>}
             <a className="underline" href={"/project/"+progress.get(item.id)?.key}>Client project portal</a>
             <p className="mt-2 text-sm"><Link className="underline" href={`/book?lead=${item.booking_token}`}>Booking link</Link></p>
@@ -128,7 +128,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             {contracts.map((contract) => (
               <li key={contract.id}>
                 {contract.title} · <span className="capitalize">{contract.status}</span>
-                {contract.signed_at ? ` · signed ${contract.signed_at.slice(0, 10)}` : ""}
+                {contract.signed_at ? ` · signed ${shortDate(contract.signed_at)}` : ""}
                 {" · "}
                 <Link className="underline" href={`/sign/${contract.token}`}>client link</Link>
               </li>
@@ -166,7 +166,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             {notes.map((note) => (
               <article key={note.id} className="rounded-lg border bg-card p-3 text-sm">
                 <p>{note.body}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{note.created_at}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{shortDateTime(note.created_at)}</p>
               </article>
             ))}
           </div>
@@ -176,7 +176,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
           <ol className="flex flex-col gap-2">
             {activity.map((item) => (
               <li key={item.id} className="text-sm">
-                <span className="text-muted-foreground">{item.type} · {item.created_at.slice(0, 16).replace("T", " ")}</span>
+                <span className="text-muted-foreground">{item.type} · {shortDateTime(item.created_at)}</span>
                 <div>{item.body}</div>
               </li>
             ))}

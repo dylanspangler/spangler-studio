@@ -45,7 +45,7 @@ async function main() {
     const { mergedEmailTemplates, getDeal } = await import("../src/lib/flows");
     await run("UPDATE email_templates SET subject='QA {{wedding_date}}', body='{{venue}} {{phone}}' WHERE key='contract_ready'");
     const projectTemplates = await mergedEmailTemplates(contactId, await getDeal(anotherWedding.dealId) ?? null);
-    assert.ok(projectTemplates.some(row => row.subject === "QA 2031-01-02" && row.body === "Test Studio 2025550110"));
+    assert.ok(projectTemplates.some(row => row.subject === "QA January 2, 2031" && row.body === "Test Studio 2025550110"));
     const {sendReply} = await import("../src/lib/mailbox");
     assert.equal((await sendReply(contactId,"QA failed reply","QA body",anotherWedding.dealId)).status,"failed");
     assert.equal((await get<{deal_id:string}>("SELECT deal_id FROM email_log WHERE subject='QA failed reply'"))?.deal_id,anotherWedding.dealId);

@@ -1,4 +1,4 @@
-import { clientDetails } from "./dates";
+import { clientDate, clientDetails } from "./dates";
 import { randomBytes } from "node:crypto";
 import { agreementSnapshot, type AgreementSnapshot } from "./agreement-snapshot";
 import { filmUrl, mediaLinkFields, type DeliveryKind } from "./delivery";
@@ -190,6 +190,7 @@ async function ensureQuestionnaire(contactId: string, dealId: string) {
 }
 
 export async function templateVars(contact: ContactRow, deal: DealRow | null, extra: Record<string, string> = {}) {
+  const mediaClient = deal ? (await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [deal.pipeline_id]))?.kind !== "wedding" : false;
   const questionnaire = deal
     ? await get<{ token: string }>("SELECT token FROM questionnaires WHERE deal_id = ?", [deal.id])
     : null;
@@ -207,10 +208,10 @@ export async function templateVars(contact: ContactRow, deal: DealRow | null, ex
     email: contact.email,
     phone: contact.phone,
     couple_names: deal?.title || contactName(contact),
-    wedding_date: deal ? deal.event_date : fields.wedding_date || "",
+    wedding_date: clientDate(deal ? deal.event_date : fields.wedding_date || ""),
     venue: deal ? deal.venue : fields.venue || "",
-    package: deal?.package_name || "a wedding film package",
-    package_name: deal?.package_name || "Wedding film",
+    package: deal?.package_name || (mediaClient ? "your project" : "a wedding film package"),
+    package_name: deal?.package_name || (mediaClient ? "Your project" : "Wedding film"),
     package_details: pkg ? pkg.items.join(", ") : "the services in your proposal",
     total: total ? formatMoney(total) : "quoted in your proposal",
     deposit: total ? formatMoney(deposit) : "50% of the package",
@@ -805,7 +806,7 @@ export async function sendContract(
   const document = estimate?.pricing?.document ?? agreementSnapshot(contact,current,details);
   const vars = await templateVars(contact, current, {
     email: document.clientEmail, phone: document.clientPhone,
-    wedding_date: document.eventDate, venue: document.venue,
+    wedding_date: clientDate(document.eventDate), venue: document.venue,
     package_details: details,
     contract_url: publicUrl(`/sign/${token}`),
   });

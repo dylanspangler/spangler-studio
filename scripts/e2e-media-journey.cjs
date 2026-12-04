@@ -85,7 +85,7 @@ async function client(browser, service, pipelineName, cookieRef) {
   const login = await ctx.request.post(base + '/api/admin/login', { data: { email: 'dylan@spanglermediaco.com', password: 'x-pass-12345' }, headers: { origin: base } });
   const cookieRef = { cookie: (login.headers()['set-cookie'] || '').split(';')[0] };
   check(login.ok(), 'studio sign-in');
-  await client(browser, 'listing', 'Real Estate Projects', cookieRef);
+  // Realtors book with the terms checkbox instead of a contract: see e2e-client-types.cjs.
   await client(browser, 'commercial', 'Business Projects', cookieRef);
   console.log('\n' + (findings.length ? findings.length + ' FAILED' : 'ALL PASSED'));
   await browser.close();

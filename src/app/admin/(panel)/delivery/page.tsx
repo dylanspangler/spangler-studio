@@ -1,4 +1,5 @@
 import { Clapperboard, Film } from "lucide-react";
+import { shortDate } from "@/lib/dates";
 import Link from "next/link";
 import { DeliveryBuilder, type DeliveryContact } from "@/components/admin/delivery-builder";
 import { all, contactName, type ContactRow } from "@/lib/db";
@@ -50,7 +51,7 @@ export default async function DeliveryAdminPage() {
                     <Link className="font-semibold hover:underline" href={`/admin/contacts/${page.contact_id}`}>{page.couple_names}</Link>
                     <span className="delivery-status" data-state={page.published ? "Delivered" : "In progress"}>{page.published ? "Published" : "Draft"}</span>
                   </div>
-                  {(page.wedding_date || page.venue) && <p className="mt-1 text-sm text-muted-foreground">{[page.wedding_date, page.venue].filter(Boolean).join(" · ")}</p>}
+                  {(page.wedding_date || page.venue) && <p className="mt-1 text-sm text-muted-foreground">{[shortDate(page.wedding_date), page.venue].filter(Boolean).join(" · ")}</p>}
                   <div className="mt-2 flex flex-wrap gap-3 text-sm text-[#164565]">
                     {Number(page.published) === 1 && <a className="font-medium underline" href={`/d/${page.slug}`}>Open client page</a>}
 

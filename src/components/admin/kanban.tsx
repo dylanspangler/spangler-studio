@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { shortDate } from "@/lib/dates";
 import { useState, useTransition } from "react";
 import { formatMoney } from "@/lib/money";
 
@@ -81,7 +82,7 @@ export function Kanban({ stages, deals,heading,tabs }: {heading:React.ReactNode;
                       {deal.title}
                     </a>
                     <p className="mt-1 text-sm">{formatMoney(deal.value_cents)}</p>
-                    <p className="text-xs text-muted-foreground">{deal.event_date || "Date not set"}</p>
+                    <p className="text-xs text-muted-foreground">{shortDate(deal.event_date) || "Date not set"}</p>
                     <p className="truncate text-xs text-muted-foreground">{deal.venue}</p>
                     <label className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
                       Move

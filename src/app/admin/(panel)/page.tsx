@@ -3,6 +3,7 @@ import { FollowUpList } from "@/components/admin/follow-up-list";
 import Link from "next/link";
 import { all } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
+import { clientDate } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -10,16 +11,30 @@ function nyKey(iso: string, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", ...options }).format(new Date(iso));
 }
 
-export default async function DashboardPage() {
+const pipelineTabs = [
+  { kind: "wedding", label: "Weddings", noun: "Wedding deals" },
+  { kind: "business", label: "Business", noun: "Business deals" },
+  { kind: "realestate", label: "Real estate", noun: "Real estate deals" },
+] as const;
+const closedStages = new Set(["Contract Signed", "Deposit Paid", "Booked", "In Production", "Shot", "Editing", "Delivered", "Paid"]);
+const newStages = new Set(["New Inquiry", "Nurturing", "Qualified"]);
+
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ pipeline?: string }> }) {
+  const requested = (await searchParams).pipeline;
+  const tab = pipelineTabs.find(item => item.kind === requested) ?? pipelineTabs[0];
   const queue = await followUps();
   const now = new Date();
   const monthKey = nyKey(now.toISOString(), { year: "numeric", month: "2-digit" });
   const yearKey = nyKey(now.toISOString(), { year: "numeric" });
 
+  // Booked work: signed agreements, plus realtor bookings, which are paid instead of signed.
   const signed = await all<{ signed_at: string; value_cents: number; title: string; contact_id: string }>(
     `SELECT c.signed_at, d.value_cents, d.title, d.contact_id
      FROM contracts c JOIN deals d ON d.id = c.deal_id
-     WHERE c.status = 'signed' AND c.signed_at IS NOT NULL`,
+     WHERE c.status = 'signed' AND c.signed_at IS NOT NULL
+     UNION ALL
+     SELECT i.paid_at, i.amount_cents, i.title, i.contact_id
+     FROM invoices i WHERE i.ack_required = 1 AND i.status = 'paid' AND i.paid_at IS NOT NULL`,
   );
   const paid = await all<{ paid_at: string; amount_cents: number; title: string; contact_id: string }>(
     "SELECT paid_at, amount_cents, title, contact_id FROM invoices WHERE status = 'paid' AND paid_at IS NOT NULL",
@@ -32,7 +47,7 @@ export default async function DashboardPage() {
 
   const inquiries = await all<{ id: string }>(
     `SELECT d.id FROM deals d JOIN pipelines p ON p.id = d.pipeline_id JOIN stages s ON s.id = d.stage_id
-     WHERE p.kind = 'wedding' AND s.name IN ('New Inquiry', 'Nurturing')`,
+     WHERE s.name IN ('New Inquiry', 'Nurturing', 'Qualified')`,
   );
   const estimates = await all<{ id: string }>("SELECT id FROM estimates WHERE status = 'sent'");
   const consults = await all<{ id: string; starts_at: string; title: string; contact_id: string }>(
@@ -47,16 +62,16 @@ export default async function DashboardPage() {
   const weddingStages = await all<{ name: string; count: number }>(
     `SELECT s.name AS name, COUNT(d.id) AS count
      FROM stages s
-     JOIN pipelines p ON p.id = s.pipeline_id AND p.kind = 'wedding'
+     JOIN pipelines p ON p.id = s.pipeline_id AND p.kind = ?
      LEFT JOIN deals d ON d.stage_id = s.id
      GROUP BY s.id
      ORDER BY s.position`,
+    [tab.kind],
   );
   const weddingTotal = weddingStages.reduce((sum, stage) => sum + Number(stage.count), 0);
-  const closedNames = new Set(["Contract Signed", "Deposit Paid", "Delivered"]);
-  const closed = weddingStages.filter((stage) => closedNames.has(stage.name)).reduce((sum, stage) => sum + Number(stage.count), 0);
+  const closed = weddingStages.filter((stage) => closedStages.has(stage.name)).reduce((sum, stage) => sum + Number(stage.count), 0);
   const closedPct = weddingTotal ? Math.round((closed / weddingTotal) * 100) : 0;
-  const newCount = weddingStages.filter((stage) => stage.name === "New Inquiry" || stage.name === "Nurturing").reduce((sum, stage) => sum + Number(stage.count), 0);
+  const newCount = weddingStages.filter((stage) => newStages.has(stage.name)).reduce((sum, stage) => sum + Number(stage.count), 0);
 
   const deals = await all<{ id: string; title: string; value_cents: number; stage: string; contact_id: string; event_date: string }>(
     `SELECT d.id, d.title, d.value_cents, s.name AS stage, d.contact_id, d.event_date
@@ -80,19 +95,19 @@ export default async function DashboardPage() {
   const maxMonth = Math.max(...months.map((month) => month.cents), 1);
 
   const stats = [
-    { label: "Open inquiries", value: String(inquiries.length), href: "/admin/opportunities?pipeline=wedding", note: "New and nurturing" },
+    { label: "Open inquiries", value: String(inquiries.length), href: "/admin/opportunities", note: "New, all pipelines" },
     { label: "Estimates out", value: String(estimates.length), href: "/admin/estimates", note: "Waiting on a yes" },
     { label: "Consults ahead", value: String(consults.length), href: "/admin/calendar", note: "On the calendar" },
-    { label: "Booked this month", value: formatMoney(bookedMonth), href: "/admin/contracts", note: "Signed agreements" },
+    { label: "Booked this month", value: formatMoney(bookedMonth), href: "/admin/contracts", note: "Signed or paid bookings" },
     { label: "Collected this month", value: formatMoney(collectedMonth), href: "/admin/invoices", note: "Paid invoices" },
-    { label: "Booked this year", value: formatMoney(bookedYear), href: "/admin/contracts", note: "Signed agreements" },
+    { label: "Booked this year", value: formatMoney(bookedYear), href: "/admin/contracts", note: "Signed or paid bookings" },
   ];
 
   return (
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="font-heading text-3xl">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Follow-ups, upcoming consultations, and your wedding pipeline. Times are Eastern.</p>
+        <p className="text-sm text-muted-foreground">Follow-ups, upcoming calls, and your pipelines. Times are Eastern.</p>
       </div>
 
       <div className="grid items-start gap-3 lg:grid-cols-[1.4fr_0.8fr]">
@@ -115,16 +130,24 @@ export default async function DashboardPage() {
       <div className="grid gap-3 lg:grid-cols-[1.4fr_0.8fr]">
         <section className="rounded-2xl border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-medium">Wedding pipeline</h2>
-            <Link href="/admin/opportunities?pipeline=wedding" className="text-sm text-primary underline">Open board</Link>
+            <h2 className="font-medium">Pipeline</h2>
+            <Link href={`/admin/opportunities?pipeline=${tab.kind}`} className="text-sm text-primary underline">Open board</Link>
           </div>
+          <nav aria-label="Pipeline" className="mt-3 flex flex-wrap gap-1.5">
+            {pipelineTabs.map(item => (
+              <Link key={item.kind} href={`/admin?pipeline=${item.kind}`} aria-current={item.kind === tab.kind ? "page" : undefined}
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${item.kind === tab.kind ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:border-primary"}`}>
+                {item.label}
+              </Link>
+            ))}
+          </nav>
           <div className="mt-4 flex flex-col gap-2">
             {weddingStages.map((stage, index) => {
               const count = Number(stage.count);
               const pct = weddingTotal ? Math.round((count / weddingTotal) * 100) : 0;
               const width = Math.max(pct, count ? 8 : 0);
               return (
-                <Link key={stage.name} href="/admin/opportunities?pipeline=wedding" className="block text-sm">
+                <Link key={stage.name} href={`/admin/opportunities?pipeline=${tab.kind}`} className="block text-sm">
                   <span className="flex items-baseline justify-between gap-3">
                     <span>{stage.name}</span>
                     <span className="font-medium text-primary">{pct}% · {count}</span>
@@ -138,20 +161,20 @@ export default async function DashboardPage() {
           </div>
         </section>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
-          <Link href="/admin/opportunities?pipeline=wedding" className="rounded-2xl border bg-card p-4 shadow-sm hover:border-primary">
+          <Link href={`/admin/opportunities?pipeline=${tab.kind}`} className="rounded-2xl border bg-card p-4 shadow-sm hover:border-primary">
             <p className="text-xs tracking-wide text-muted-foreground uppercase">Total</p>
             <p className="mt-1 font-heading text-3xl text-primary">{weddingTotal}</p>
-            <p className="text-xs text-muted-foreground">Wedding deals</p>
+            <p className="text-xs text-muted-foreground">{tab.noun}</p>
           </Link>
           <Link href="/admin/contracts" className="rounded-2xl border bg-card p-4 shadow-sm hover:border-primary">
             <p className="text-xs tracking-wide text-muted-foreground uppercase">Closed</p>
             <p className="mt-1 font-heading text-3xl text-primary">{closedPct}%</p>
-            <p className="text-xs text-muted-foreground">{closed} signed, paid, or delivered</p>
+            <p className="text-xs text-muted-foreground">{closed} booked or delivered</p>
           </Link>
           <Link href="/admin/contacts?sort=added" className="rounded-2xl border bg-card p-4 shadow-sm hover:border-primary">
             <p className="text-xs tracking-wide text-muted-foreground uppercase">New</p>
             <p className="mt-1 font-heading text-3xl text-primary">{newCount}</p>
-            <p className="text-xs text-muted-foreground">Still in inquiry or nurturing</p>
+            <p className="text-xs text-muted-foreground">Still new or nurturing</p>
           </Link>
         </div>
       </div>
@@ -186,7 +209,7 @@ export default async function DashboardPage() {
                   <tr key={deal.id} className="border-t">
                     <td className="py-2">
                       <Link className="font-medium hover:underline" href={`/admin/contacts/${deal.contact_id}`}>{deal.title}</Link>
-                      <div className="text-xs text-muted-foreground">{deal.event_date}</div>
+                      <div className="text-xs text-muted-foreground">{clientDate(deal.event_date)}</div>
                     </td>
                     <td className="py-2">{deal.stage}</td>
                     <td className="py-2 text-right">{formatMoney(deal.value_cents)}</td>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shortDate } from "@/lib/dates";
 import { ImportForm } from "@/components/admin/import-form";
 import { all, contactName, parseTags, type ContactRow } from "@/lib/db";
 import { Badge } from "@/components/ui/badge";
@@ -85,7 +86,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                   </td>
                   <td className="px-3 py-2">
                     <Link className="underline" href={`/admin/conversations?c=${contact.id}`}>{contact.email}</Link>
-                    {sort === "wedding" && contact.event_date ? <div className="text-xs text-muted-foreground">{contact.event_date}</div> : null}
+                    {sort === "wedding" && contact.event_date ? <div className="text-xs text-muted-foreground">{shortDate(contact.event_date)}</div> : null}
                   </td>
                   <td className="px-3 py-2">{contact.phone}</td>
                   <td className="px-3 py-2">

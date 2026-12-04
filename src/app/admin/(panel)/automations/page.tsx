@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shortDateTime } from "@/lib/dates";
 import { LeadPages } from "@/components/admin/lead-pages";
 import { WorkflowSwitch } from "@/components/admin/workflow-toggles";
 import { all } from "@/lib/db";
@@ -82,7 +83,7 @@ export default async function AutomationsPage() {
             <tbody>
               {runs.map((run) => (
                 <tr key={run.id} className="border-t">
-                  <td className="px-3 py-2 whitespace-nowrap">{run.run_at.slice(0, 16).replace("T", " ")}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">{shortDateTime(run.run_at)}</td>
                   <td className="px-3 py-2">{run.workflow}</td>
                   <td className="px-3 py-2">{run.step}</td>
                   <td className="px-3 py-2">{run.status}</td>
