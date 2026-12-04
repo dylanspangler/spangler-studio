@@ -23,6 +23,16 @@ export async function backfillStudio() {
       );
     }
   }
+  // Templates for the After delivery automation. INSERT OR IGNORE keeps any wording Dylan has already edited.
+  await rawRun(
+    `INSERT OR IGNORE INTO email_templates (key, name, subject, body) VALUES
+     ('delivery_review', 'After delivery: thank you and review', 'Thank you, {{first_name}}', ?),
+     ('wedding_anniversary', 'After delivery: wedding anniversary', 'Happy anniversary, {{couple_names}}', ?)`,
+    [
+      "Hi {{first_name}},\n\nIt has been a couple of weeks since your films went up, and I hope you have watched them more than once. Thank you for trusting me with your day.\n\nIf you have a minute, a short review helps other couples find me more than anything else:\nREVIEW_LINK\n\nYour films are always here: {{delivery_url}}\n\nDylan",
+      "Hi {{first_name}},\n\nA year ago today was your wedding. Happy anniversary to you both.\n\nIt might be a good night to watch your film again: {{delivery_url}}\n\nIf friends of yours are planning a wedding, I would be grateful if you passed my name along.\n\nDylan",
+    ],
+  );
   if (!(await has("SELECT COUNT(*) AS c FROM settings WHERE key = 'availability'"))) {
     await rawRun("INSERT INTO settings (key, value) VALUES ('availability', ?)", [JSON.stringify(DEFAULT_AVAILABILITY)]);
   }

@@ -1,7 +1,7 @@
 import {ThreadList} from "@/components/admin/thread-list";
 import Link from "next/link";
 import { ReplyBox } from "@/components/admin/reply-box";
-import { all, contactName, get, type ContactRow, type DealRow } from "@/lib/db";
+import { all, contactName, type ContactRow, type DealRow } from "@/lib/db";
 import { mergedEmailTemplates } from "@/lib/flows";
 import { syncGmailThread, threadFor } from "@/lib/mailbox";
 

@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import { buildSlots, validCallPhone } from "@/lib/booking";
 import { openSlots } from "@/lib/calendar";
 import { bookConsultation } from "@/lib/flows";
+import { allowAttempt, clientAddress } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
+  if (!(await allowAttempt(`booking:${clientAddress(request)}`, 10, 60))) {
+    return NextResponse.json({ error: "Too many booking attempts from this connection. Please try again in an hour." }, { status: 429 });
+  }
   const body = (await request.json().catch(() => null)) as {
     lead?: string;
     email?: string;

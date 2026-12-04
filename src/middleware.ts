@@ -34,6 +34,18 @@ export async function middleware(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
+  // A change to studio data must come from the studio's own pages. Browsers send Origin on these requests,
+  // so a page on another site cannot make a signed-in browser act on the studio.
+  if (pathname.startsWith("/api/admin/") && request.method !== "GET" && request.method !== "HEAD") {
+    const origin = request.headers.get("origin");
+    let sameSite = false;
+    try {
+      sameSite = !!origin && new URL(origin).hostname.toLowerCase() === requestHost(request);
+    } catch {
+      sameSite = false;
+    }
+    if (!sameSite) return NextResponse.json({ error: "This request must come from the studio itself." }, { status: 403 });
+  }
   if (pathname === "/admin/login" || pathname === "/api/admin/login") {
     return NextResponse.next();
   }

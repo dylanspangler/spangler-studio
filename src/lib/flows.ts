@@ -492,18 +492,26 @@ export async function processDueAutomations(asOf = new Date()) {
     contact_id: string | null;
     status: string;
   }>(
-    `SELECT * FROM automation_jobs WHERE status = 'pending' AND run_at <= ? ORDER BY run_at ASC LIMIT 50`,
+    // Jobs of a switched-off workflow stay queued; reading past them keeps them from blocking every other job.
+    `SELECT * FROM automation_jobs WHERE status = 'pending' AND run_at <= ? ORDER BY run_at ASC LIMIT 1000`,
     [asOf.toISOString()],
   );
   const results: { id: string; status: string; detail: string }[] = [];
+  const enabled = new Map<string, boolean>();
+  let ran = 0;
   for (const job of jobs) {
+    if (ran >= 50) break;
     try {
-      if (!(await workflowEnabled(job.workflow))) {
+      if (!enabled.has(job.workflow)) enabled.set(job.workflow, await workflowEnabled(job.workflow));
+      if (!enabled.get(job.workflow)) {
         results.push({ id: job.id, status: "paused", detail: "Workflow is off." });
         continue;
       }
+      ran++;
       const detail = await runAutomationJob(job);
-      await finishJob(job.id, detail.status, detail.detail);
+      // "waiting" leaves the job queued so it runs once the blocker (such as a missing review link) is fixed.
+      if (detail.status === "waiting") ran--;
+      else await finishJob(job.id, detail.status, detail.detail);
       results.push({ id: job.id, ...detail });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Job failed";
@@ -587,6 +595,23 @@ async function runAutomationJob(job: { id: string; workflow: string; step: strin
   }
   if (job.workflow === "balance_due") {
     return sendThirtyDayNotice(contact, deal);
+  }
+  if (job.workflow === "after_delivery") {
+    if (stage?.kind === "lost") return { status: "skipped", detail: "The deal is marked lost." };
+    const published = await get("SELECT id FROM deliveries WHERE deal_id = ? AND published = 1 LIMIT 1", [deal.id]);
+    if (!published) return { status: "skipped", detail: "No published delivery page." };
+    const queued = await get<{ run_at: string }>("SELECT run_at FROM automation_jobs WHERE id = ?", [job.id]);
+    if (queued && Date.now() - Date.parse(queued.run_at) > 30 * 24 * 60 * 60 * 1000) {
+      return { status: "skipped", detail: "More than 30 days late, so it was not sent." };
+    }
+    const key = job.step === "anniversary" ? "wedding_anniversary" : "delivery_review";
+    const template = await get<{ body: string }>("SELECT body FROM email_templates WHERE key = ?", [key]);
+    if (template?.body.includes("REVIEW_LINK")) {
+      return { status: "waiting", detail: "Waiting for your review link in the After delivery review template." };
+    }
+    const sent = await sendTemplate(key, contact, deal);
+    if (sent.status === "failed") return { status: "failed", detail: sent.error || "Email delivery failed." };
+    return { status: "done", detail: `${job.step === "anniversary" ? "Anniversary note" : "Review request"} ${sent.status}.` };
   }
   return { status: "skipped", detail: `Unknown workflow ${job.workflow}.` };
 }
@@ -1024,6 +1049,27 @@ export async function saveQuestionnaire(token: string, answers: Record<string, s
   await logActivity(row.contact_id, row.deal_id, "questionnaire", "Wedding day questionnaire submitted.");
 }
 
+/** Queues the After delivery emails: a review request in 14 days and, for a wedding still ahead of its first anniversary, an anniversary note. */
+async function scheduleAfterDelivery(dealId: string, contactId: string, weddingDate?: string) {
+  const deal = await getDeal(dealId);
+  if (!deal) return;
+  await run(`UPDATE automation_jobs SET status='cancelled', finished_at=?, detail='Replaced by a newer delivery.'
+    WHERE deal_id=? AND workflow='after_delivery' AND status='pending'`, [now(), dealId]);
+  const at = now();
+  const reviewAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+  await run(`INSERT INTO automation_jobs (id, workflow, step, deal_id, contact_id, run_at, status, detail, created_at)
+    VALUES (?, 'after_delivery', 'review', ?, ?, ?, 'pending', '', ?)`, [newId(), dealId, contactId, reviewAt, at]);
+  const pipeline = await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [deal.pipeline_id]);
+  const date = deal.event_date || weddingDate || "";
+  if (pipeline?.kind !== "wedding" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  const [year, month, day] = date.split("-").map(Number);
+  const anniversary = new Date(Date.UTC(year + 1, month - 1, day, 14, 0, 0));
+  if (anniversary.getUTCMonth() !== month - 1) anniversary.setUTCDate(0); // Feb 29 weddings get Feb 28
+  if (anniversary.getTime() <= Date.now()) return;
+  await run(`INSERT INTO automation_jobs (id, workflow, step, deal_id, contact_id, run_at, status, detail, created_at)
+    VALUES (?, 'after_delivery', 'anniversary', ?, ?, ?, 'pending', '', ?)`, [newId(), dealId, contactId, anniversary.toISOString(), at]);
+}
+
 export async function createDelivery(input: {
   contactId: string;
   dealId?: string;
@@ -1089,6 +1135,7 @@ export async function createDelivery(input: {
     ],
   );
   if (driveNote) await logActivity(input.contactId, input.dealId || null, "delivery", driveNote);
+  if (input.dealId) await scheduleAfterDelivery(input.dealId, input.contactId, input.weddingDate);
   const ruleMoves = input.dealId ? await applyStageRule("completed_won", input.dealId, "Delivery page published.") : false;
   if (input.markDelivered && input.dealId && !ruleMoves) {
     const deal = await getDeal(input.dealId);

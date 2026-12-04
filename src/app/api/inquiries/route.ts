@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { createLead } from "@/lib/flows";
 import { databaseSetupError } from "@/lib/db";
+import { allowAttempt, clientAddress } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   const setup = databaseSetupError();
   if (setup) return NextResponse.json({ error: setup }, { status: 500 });
+  if (!(await allowAttempt(`inquiry:${clientAddress(request)}`, 10, 60))) {
+    return NextResponse.json({ error: "Too many inquiries from this connection. Please try again in an hour, or email Dylan directly." }, { status: 429 });
+  }
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "Send the inquiry as JSON." }, { status: 400 });
   const kind = body.kind === "business" || body.kind === "realestate" ? body.kind : "wedding";
