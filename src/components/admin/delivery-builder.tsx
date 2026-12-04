@@ -6,7 +6,7 @@ import { Check, Clapperboard } from "lucide-react";
 import { FilmGallery } from "@/components/film-gallery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { filmUrl } from "@/lib/delivery";
+import { filmUrl, mediaLinkFields, type DeliveryKind } from "@/lib/delivery";
 
 export type DeliveryContact = {
   id: string;
@@ -15,6 +15,7 @@ export type DeliveryContact = {
   title: string;
   eventDate: string;
   venue: string;
+  kind?: DeliveryKind;
 };
 
 const filmFields = [
@@ -22,7 +23,7 @@ const filmFields = [
   ["ceremony", "Ceremony"], ["reception", "Reception"],
 ] as const;
 const emptyFilms = {highlight1080:"", highlight4k:"", ceremony:"", reception:""};
-const steps = ["Client", "Films", "Review & publish"];
+
 
 function slugify(value: string) {
   return value.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -45,13 +46,19 @@ export function DeliveryBuilder({ contacts, preview = false, lockedContactId, de
   const [venue, setVenue] = useState(locked?.venue ?? "");
   const [folder, setFolder] = useState("");
   const [films, setFilms] = useState(emptyFilms);
+  const [media, setMedia] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [published, setPublished] = useState("");
   const [complete, setComplete] = useState(false);
   const [pending, setPending] = useState<"fill" | "publish" | "">("");
   const selected = contacts.find(item => item.id === contactId);
-  const filmCount = Object.values(films).filter(value => filmUrl(value)).length;
+  const kind: DeliveryKind = selected?.kind ?? "wedding";
+  const wedding = kind === "wedding";
+  const mediaFields = mediaLinkFields(kind);
+  const filmCount = wedding ? Object.values(films).filter(value => filmUrl(value)).length : mediaFields.filter(item => filmUrl(media[item.key] ?? "")).length;
+  const steps = ["Client", wedding ? "Films" : "Files", "Review & publish"];
+  const linksJson = JSON.stringify(mediaFields.map(item => ({ key: item.key, label: item.label, url: (media[item.key] ?? "").trim() })).filter(item => item.url));
   const status = published || deliveryStatus === "Delivered" ? "Delivered" : filmCount || folder || deliveryStatus === "In progress" ? "In progress" : "Not delivered";
   const field = "grid gap-1 text-sm font-medium";
 
@@ -64,6 +71,7 @@ export function DeliveryBuilder({ contacts, preview = false, lockedContactId, de
     setVenue(next?.venue ?? "");
     setFolder("");
     setFilms(emptyFilms);
+    setMedia({});
     setNote("");
   }
 
@@ -110,7 +118,8 @@ export function DeliveryBuilder({ contacts, preview = false, lockedContactId, de
       return;
     }
     if (step === 1) {
-      if (!filmCount || Object.values(films).some(value => value.trim() && !filmUrl(value))) return setError("Add at least one valid film link.");
+      const entered = wedding ? Object.values(films) : Object.values(media);
+      if (!filmCount || entered.some(value => value.trim() && !filmUrl(value))) return setError(wedding ? "Add at least one valid film link." : "Add at least one valid Google Drive link.");
       setStep(2);
       return;
     }
@@ -126,7 +135,8 @@ export function DeliveryBuilder({ contacts, preview = false, lockedContactId, de
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({
           action:"create-delivery",contactId:selected.id,dealId:selected.dealId,
-          coupleNames,weddingDate,venue,slug,...films,markDelivered:true,
+          coupleNames,weddingDate,venue,slug,...(wedding ? films : {}),kind,
+          links: wedding ? [] : mediaFields.map(item => ({ key: item.key, url: media[item.key] ?? "" })),markDelivered:true,
         }),
       });
       const data = await response.json();
@@ -141,29 +151,34 @@ export function DeliveryBuilder({ contacts, preview = false, lockedContactId, de
     }
   }
 
-  const draftMessage = `Hi ${selected?.name.split(/\s+/)[0] || "there"},\n\nYour wedding films are ready! You can watch and download them here:\n${published}\n\nThank you for letting me capture your day. I hope you enjoy reliving it!\n\nDylan\nDS Wedding Films`;
+  const hello = `Hi ${selected?.name.split(/\s+/)[0] || "there"},`;
+  const draftMessage = wedding
+    ? `${hello}\n\nYour wedding films are ready! You can watch and download them here:\n${published}\n\nThank you for letting me capture your day. I hope you enjoy reliving it!\n\nDylan\nDS Wedding Films`
+    : kind === "realestate"
+      ? `${hello}\n\nThe media for ${venue || "the listing"} is ready. Everything is on one page, including the unbranded video for the MLS:\n${published}\n\nThanks for the shoot. Let me know when the next listing is coming up.\n\nDylan\nSpangler Media`
+      : `${hello}\n\nYour project files are ready. You can watch and download everything here:\n${published}\n\nThank you for working with Spangler Media.\n\nDylan\nSpangler Media`;
 
   return (
     <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <header className="flex items-center gap-2 rounded-lg bg-sky-50 p-3 text-[#164565]">
         <Clapperboard size={18} aria-hidden />
-        <h2 className="font-semibold">Create a film gallery</h2>
+        <h2 className="font-semibold">{wedding ? "Create a film gallery" : "Create a delivery page"}</h2>
         {deliveryStatus && <span className="delivery-status ml-auto" data-state={status}>{status}</span>}
       </header>
       {complete ? (
         <div className="space-y-4">
-          <p role="status" className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-900"><Check size={18} aria-hidden />{preview ? "Sample gallery reviewed" : "Gallery published and ready to share"}</p>
+          <p role="status" className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-900"><Check size={18} aria-hidden />{preview ? "Sample page reviewed" : "Delivery page published and ready to share"}</p>
           {preview ? <p className="text-sm text-muted-foreground">This preview uses sample data. Publishing and sharing are available on the connected CRM.</p> : <>
-            <label className={field}>Gallery link<Input readOnly value={published} onFocus={event=>event.currentTarget.select()} /></label>
+            <label className={field}>Page link<Input readOnly value={published} onFocus={event=>event.currentTarget.select()} /></label>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={()=>void copy(published,"Gallery link")}>Copy link</Button>
-              <Button asChild variant="outline"><a href={published}>Open gallery</a></Button>
+              <Button type="button" onClick={()=>void copy(published,"Page link")}>Copy link</Button>
+              <Button asChild variant="outline"><a href={published}>Open page</a></Button>
             </div>
             <label className={field}>Delivery message<textarea readOnly rows={7} value={draftMessage} className="rounded-md border p-3 text-sm font-normal" /></label>
             <Button type="button" variant="outline" onClick={()=>void copy(draftMessage,"Delivery message")}>Copy delivery message</Button>
           </>}
           {note && <p role="status" className="text-sm">{note}</p>}
-          <button type="button" className="block text-sm underline" onClick={()=>{applyContact(locked?.id ?? "");setStep(0);setComplete(false);setPublished("");}}>Create another gallery</button>
+          <button type="button" className="block text-sm underline" onClick={()=>{applyContact(locked?.id ?? "");setStep(0);setComplete(false);setPublished("");}}>Create another page</button>
         </div>
       ) : <>
         <ol aria-label="Delivery steps" className="flex flex-wrap gap-1.5 text-xs font-semibold">
@@ -179,10 +194,16 @@ export function DeliveryBuilder({ contacts, preview = false, lockedContactId, de
             </label>}
             <label className={field}>Gallery title<Input required value={coupleNames} onChange={event=>setCoupleNames(event.target.value)} /></label>
             <label className={field}>Link name<Input required value={slug} onChange={event=>setSlug(event.target.value)} /></label>
-            <label className={field}>Wedding date<Input type="date" value={weddingDate} onChange={event=>setWeddingDate(event.target.value)} /></label>
-            <label className={field}>Venue<Input value={venue} onChange={event=>setVenue(event.target.value)} /></label>
+            <label className={field}>{wedding ? "Wedding date" : "Shoot date"}<Input type="date" value={weddingDate} onChange={event=>setWeddingDate(event.target.value)} /></label>
+            <label className={field}>{wedding ? "Venue" : kind === "realestate" ? "Property address" : "Location"}<Input value={venue} onChange={event=>setVenue(event.target.value)} /></label>
           </div>}
-          {step===1 && <div className="space-y-3">
+          {step===1 && !wedding && <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">Paste a Google Drive share link for each item you are delivering. Leave the rest empty. Set each link to “Anyone with the link can view”.</p>
+            <div className="grid gap-3 rounded-lg border border-sky-100 bg-sky-50/50 p-3 sm:grid-cols-2">
+              {mediaFields.map(item=><label key={item.key} className={field}>{item.label}<Input type="url" value={media[item.key] ?? ""} onChange={event=>setMedia(current=>({...current,[item.key]:event.target.value}))} placeholder="Paste a Google Drive link" /></label>)}
+            </div>
+          </div>}
+          {step===1 && wedding && <div className="space-y-3">
             <label className={field}>Google Drive folder<Input value={folder} onChange={event=>setFolder(event.target.value)} placeholder="Paste a Drive folder link" /></label>
             <Button type="button" variant="secondary" disabled={Boolean(pending) || !folder.trim() || preview} onClick={()=>void fillTiles()}>{pending==="fill"?"Reading folder…":"Find films in Drive"}</Button>
             {preview && <p className="text-sm text-muted-foreground">Try the preview by pasting a film link below. Folder matching uses the connected CRM.</p>}
@@ -192,14 +213,14 @@ export function DeliveryBuilder({ contacts, preview = false, lockedContactId, de
             </div>
           </div>}
           {step===2 && <div className="space-y-3">
-            <p className="text-sm font-medium">Client preview · {filmCount} {filmCount===1?"film":"films"}</p>
-            <FilmGallery preview row={{couple_names:coupleNames,wedding_date:weddingDate,venue,highlight_1080:films.highlight1080,highlight_4k:films.highlight4k,ceremony:films.ceremony,reception:films.reception}} />
-            <p className="text-sm text-muted-foreground">Open a film above to check that the link is ready for the client.</p>
+            <p className="text-sm font-medium">Client preview · {filmCount} {wedding ? (filmCount===1?"film":"films") : (filmCount===1?"item":"items")}</p>
+            <FilmGallery preview row={{couple_names:coupleNames,wedding_date:weddingDate,venue,highlight_1080:films.highlight1080,highlight_4k:films.highlight4k,ceremony:films.ceremony,reception:films.reception,kind,links_json:linksJson}} />
+            <p className="text-sm text-muted-foreground">Open each link above to check it works for the client.</p>
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
             {step>0 && <Button type="button" variant="outline" disabled={Boolean(pending)} onClick={()=>{setStep(step-1);setError("");}}>Back</Button>}
-            <Button type="submit" disabled={Boolean(pending)}>{step===0?"Continue to films":step===1?"Preview gallery":pending==="publish"?"Publishing…":preview?"Finish sample delivery":"Publish gallery"}</Button>
+            <Button type="submit" disabled={Boolean(pending)}>{step===0?(wedding?"Continue to films":"Continue to files"):step===1?"Preview page":pending==="publish"?"Publishing…":preview?"Finish sample delivery":"Publish page"}</Button>
           </div>
         </form>
       </>}

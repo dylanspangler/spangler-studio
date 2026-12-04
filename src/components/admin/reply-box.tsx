@@ -14,7 +14,7 @@ export function ReplyBox({
 }: {
   contactId: string;
   templates?: { name: string; subject: string; body: string }[];
-  deal?: { id: string; venue: string; eventDate: string; packageName: string; valueCents: number; depositCents?: number | null } | null;
+  deal?: { id: string; kind?: "wedding" | "business" | "realestate"; venue: string; eventDate: string; packageName: string; valueCents: number; depositCents?: number | null } | null;
   packages?: { name: string; cents: number; details: string }[];
 }) {
   const router = useRouter();
@@ -28,8 +28,11 @@ export function ReplyBox({
   const initialDeposit = deal?.depositCents ?? Math.round((deal?.valueCents ?? 0) / 2);
   const [deposit, setDeposit] = useState(deal?.valueCents ? String(initialDeposit / 100) : "");
   const remainder = total && deposit ? ((Math.round(Number(total) * 100) - Math.round(Number(deposit) * 100)) / 100).toFixed(2) : "";
-  const [packageChoice, setPackageChoice] = useState(deal?.packageName || packages[0]?.name || "");
+  const [packageChoice, setPackageChoice] = useState(deal?.packageName || packages[0]?.name || "__custom");
   const [customItems, setCustomItems] = useState("");
+  const kind = deal?.kind ?? "wedding";
+  const realtor = kind === "realestate";
+  const sendLabel = realtor ? "Send booking invoice" : "Send agreement";
 
   function applyTotal(value: string) {
     setTotal(value);
@@ -76,6 +79,11 @@ export function ReplyBox({
         }
       }}
     >
+      {deal && !asking ? (
+        <Button type="button" variant="outline" className="self-start" onClick={() => { setAsking(true); setError(""); setNote(""); }}>
+          {sendLabel}…
+        </Button>
+      ) : null}
       {templates.length ? (
         <label className="text-sm">
           Insert template
@@ -103,9 +111,14 @@ export function ReplyBox({
       ) : null}
       {asking ? (
         <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3">
-          <p className="text-sm font-medium">Send the agreement</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium">{sendLabel}</p>
+            <button type="button" className="text-sm underline" onClick={() => setAsking(false)}>Close</button>
+          </div>
           <p className="text-sm text-muted-foreground">
-            Venue {deal?.venue || "not on the deal yet"}. Wedding date {deal?.eventDate || "not on the deal yet"}. Both fill in at the top of the contract.
+            {realtor
+              ? `Property ${deal?.venue || "not on the deal yet"}. Shoot date ${deal?.eventDate || "not on the deal yet"}. The client reads the short service terms, ticks “I acknowledge”, and pays the full price.`
+              : `${kind === "business" ? "Location" : "Venue"} ${deal?.venue || "not on the deal yet"}. ${kind === "business" ? "Shoot" : "Wedding"} date ${deal?.eventDate || "not on the deal yet"}. Both fill in at the top of the ${kind === "business" ? "production agreement" : "contract"}.`}
           </p>
           <label className="text-sm">Total payment
             <Input aria-label="Total" value={total} onChange={(event) => applyTotal(event.target.value)} inputMode="decimal" />
@@ -124,18 +137,20 @@ export function ReplyBox({
               {packages.map((item) => (
                 <option key={item.name} value={item.name}>{item.name} · ${item.cents / 100}</option>
               ))}
-              <option value="__custom">Custom package or items</option>
+              <option value="__custom">{packages.length ? "Custom package or items" : "Describe the package"}</option>
             </select>
           </label>
           {packageChoice === "__custom" ? (
             <Input aria-label="What is included" value={customItems} onChange={(event) => setCustomItems(event.target.value)} placeholder="What is included" />
           ) : null}
+          {realtor ? null : <>
           <label className="text-sm">Deposit, due on signing
             <Input value={deposit} onChange={(event) => setDeposit(event.target.value)} inputMode="decimal" />
           </label>
           <label className="text-sm">Second payment, the rest
             <Input value={remainder} readOnly inputMode="decimal" />
           </label>
+          </>}
           <Button
             type="button"
             disabled={pending || !deal}
@@ -152,21 +167,21 @@ export function ReplyBox({
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
-                    action: "send-contract-priced",
+                    action: realtor ? "send-realtor-invoice" : "send-contract-priced",
                     dealId: deal.id,
                     total,
-                    deposit,
+                    deposit: realtor ? total : deposit,
                     packageName: packageChoice === "__custom" ? (customItems || "Custom") : packageChoice,
                     packageDetails: packageChoice === "__custom" ? customItems : (chosen?.details || ""),
                   }),
                 });
-                const data = (await response.json()) as { error?: string; token?: string };
+                const data = (await response.json()) as { error?: string; token?: string; invoiceToken?: string };
                 if (!response.ok) {
-                  setError(data.error || "Could not send the agreement.");
+                  setError(data.error || (realtor ? "Could not send the invoice." : "Could not send the agreement."));
                   return;
                 }
                 setAsking(false);
-                setNote(data.token ? `Agreement ready at /sign/${data.token}` : "Agreement sent.");
+                setNote(data.invoiceToken ? `Booking invoice sent: /pay/${data.invoiceToken}` : data.token ? `Agreement ready at /sign/${data.token}` : "Agreement sent.");
                 router.refresh();
               } catch {
                 setError("Could not confirm whether the agreement was created. Check Contracts before retrying.");
@@ -175,7 +190,7 @@ export function ReplyBox({
               }
             }}
           >
-            {pending ? "Sending…" : "Send agreement"}
+            {pending ? "Sending…" : sendLabel}
           </Button>
         </div>
       ) : null}

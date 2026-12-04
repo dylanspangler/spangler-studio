@@ -68,7 +68,7 @@ export function SignForm({ token, signed, embedded = false }: { token: string; s
     <form onSubmit={onSubmit} className={embedded ? "flex w-full flex-col gap-2 print:hidden" : "flex flex-col gap-4 border border-neutral-300 bg-white p-6"}>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" checked={agree} onChange={(event) => setAgree(event.target.checked)} className="mt-1" />
-        I have read this agreement and I am signing for the couple named in it.
+        I have read this agreement and I am signing as the client named in it, or on their behalf.
       </label>
       <label className="flex flex-col gap-2 text-sm">
         Type your full name

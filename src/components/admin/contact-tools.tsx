@@ -35,7 +35,9 @@ export function ContactTools({
   coupleTitle,
   eventDate,
   venue,
+  dealKind = "wedding",
 }: {
+  dealKind?: "wedding" | "business" | "realestate";
   preview?: boolean;
   part:"contact"|"note"|"value"|"delivery";
   status:"Delivered"|"In progress"|"Not delivered";
@@ -154,7 +156,7 @@ export function ContactTools({
           <Field><FieldLabel>Package</FieldLabel><Input aria-label="Package" name="packageName" defaultValue={packageName} /></Field>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button type="submit" variant="secondary">Update value</Button>
-            <Button type="button" variant="outline" onClick={() => void run({ action: "send-contract", dealId })}>Send agreement</Button>
+            {dealKind === "realestate" ? null : <Button type="button" variant="outline" onClick={() => void run({ action: "send-contract", dealId })}>Send agreement</Button>}
             <Button type="button" variant="outline" onClick={() => void run({ action: "mark-lost", dealId })}>Mark lost</Button>
             <Button type="button" variant="outline" onClick={() => void run({ action: "follow-up", dealId })}>Send next follow-up now</Button>
           </div>
@@ -170,6 +172,7 @@ export function ContactTools({
           title: coupleTitle,
           eventDate,
           venue,
+          kind: dealKind,
         }]}
       />}
     </div>

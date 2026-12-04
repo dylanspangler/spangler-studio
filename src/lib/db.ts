@@ -245,6 +245,12 @@ export async function ensureDb() {
         "ALTER TABLE questionnaires ADD COLUMN reminder_sent_at TEXT",
         "ALTER TABLE deals ADD COLUMN deposit_cents INTEGER",
         "ALTER TABLE deals ADD COLUMN package_details TEXT",
+        "ALTER TABLE deliveries ADD COLUMN kind TEXT NOT NULL DEFAULT 'wedding'",
+        "ALTER TABLE deliveries ADD COLUMN links_json TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE invoices ADD COLUMN ack_required INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE invoices ADD COLUMN ack_at TEXT",
+        "ALTER TABLE invoices ADD COLUMN ack_ip TEXT",
+        "ALTER TABLE invoices ADD COLUMN ack_terms TEXT",
       ]) {
         try {
           await db.execute(statement);

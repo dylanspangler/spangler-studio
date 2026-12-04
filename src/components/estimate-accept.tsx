@@ -47,22 +47,32 @@ export function EstimateAccept({
   }
 
   if (state) {
+    const payOnly = !state.contractToken && Boolean(state.invoiceToken);
     return (
       <div className="flex flex-col gap-3 text-sm">
         {celebrate ? (
           <SuccessMoment
             title="Estimate accepted"
-            message={state.contractToken
-              ? "Thank you. Next is your agreement: read it over and sign, then your deposit holds the date."
-              : "Thank you. Dylan will send your agreement next."}
-            next={state.contractToken ? { href: `/sign/${state.contractToken}`, label: "Review and sign the agreement", autoSeconds: 5 } : undefined}
+            message={payOnly
+              ? "Thank you. Last step: read the short service terms and pay to lock in your shoot."
+              : state.contractToken
+                ? "Thank you. Next is your agreement: read it over and sign, then your deposit holds the date."
+                : "Thank you. Dylan will send your agreement next."}
+            next={payOnly
+              ? { href: `/pay/${state.invoiceToken}`, label: "Review terms and pay", autoSeconds: 5 }
+              : state.contractToken ? { href: `/sign/${state.contractToken}`, label: "Review and sign the agreement", autoSeconds: 5 } : undefined}
             onClose={() => setCelebrate(false)}
-            closeLabel={state.contractToken ? "Stay on the estimate" : "Done"}
+            closeLabel={state.contractToken || payOnly ? "Stay on the estimate" : "Done"}
           />
         ) : null}
-        <p>Accepted. You can sign the agreement and then review your deposit invoice.</p>
-        {state.contractToken ? <a className="underline" href={`/sign/${state.contractToken}`}>Read and sign the agreement</a> : <p>Contact Dylan for your agreement link.</p>}
-        {state.invoiceToken ? <a className="underline" href={`/pay/${state.invoiceToken}`}>Pay the booking deposit</a> : null}
+        {payOnly ? <>
+          <p>Accepted. Your booking invoice is ready.</p>
+          <a className="underline" href={`/pay/${state.invoiceToken}`}>Review terms and pay</a>
+        </> : <>
+          <p>Accepted. You can sign the agreement and then review your deposit invoice.</p>
+          {state.contractToken ? <a className="underline" href={`/sign/${state.contractToken}`}>Read and sign the agreement</a> : <p>Contact Dylan for your agreement link.</p>}
+          {state.invoiceToken ? <a className="underline" href={`/pay/${state.invoiceToken}`}>Pay the booking deposit</a> : null}
+        </>}
       </div>
     );
   }

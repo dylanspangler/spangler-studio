@@ -1,7 +1,7 @@
 import { clientDetails } from "./dates";
 import { randomBytes } from "node:crypto";
 import { agreementSnapshot, type AgreementSnapshot } from "./agreement-snapshot";
-import { filmUrl } from "./delivery";
+import { filmUrl, mediaLinkFields, type DeliveryKind } from "./delivery";
 import { packages } from "./content";
 import { callsCalendarId, confirmWeddingHold, loadAvailability } from "./calendar";
 import { retryCallCalendar, syncCallCalendarSafely } from "./call-calendar-sync";
@@ -613,7 +613,10 @@ async function runAutomationJob(job: { id: string; workflow: string; step: strin
       return { status: "skipped", detail: "More than 30 days late, so it was not sent." };
     }
     const key = job.step === "anniversary" ? "wedding_anniversary" : "delivery_review";
-    const template = await get<{ body: string }>("SELECT body FROM email_templates WHERE key = ?", [key]);
+    // Check the email that will actually go out: non-wedding clients get the Spangler Media version when one exists.
+    const kind = (await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [deal.pipeline_id]))?.kind;
+    const template = (kind !== "wedding" ? await get<{ body: string }>("SELECT body FROM email_templates WHERE key = ?", [`${key}_media`]) : null)
+      ?? await get<{ body: string }>("SELECT body FROM email_templates WHERE key = ?", [key]);
     if (template?.body.includes("REVIEW_LINK")) {
       return { status: "waiting", detail: "Waiting for your review link in the After delivery review template." };
     }
@@ -737,8 +740,8 @@ async function scanWeddingEnded(asOf: Date) {
     const contact = await getContact(row.contact_id);
     if (contact && parseTags(contact.tags).includes("wedding ended")) continue;
     await addTag(row.contact_id, "wedding ended");
-    const moved = await applyStageRule("wedding_ended", row.id, "Wedding date has passed.");
-    results.push({ id: row.id, status: "done", detail: moved ? "Wedding ended. Moved to the rule's stage." : "Tagged wedding ended." });
+    // The stage stays put: the deal moves to Delivered only when the delivery page is published.
+    results.push({ id: row.id, status: "done", detail: "Tagged wedding ended." });
   }
   return results;
 }
@@ -767,6 +770,9 @@ export async function sendContract(
   if (!deal) throw new Error("Deal not found");
   const contact = await getContact(deal.contact_id);
   if (!contact) throw new Error("Contact not found");
+  if ((await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [deal.pipeline_id]))?.kind === "realestate") {
+    throw new Error("Realtors book with a booking invoice and the short service terms. Use Send booking invoice.");
+  }
   if (pricing) {
     const total = pricing.totalCents ?? deal.value_cents;
     const deposit = pricing.depositCents ?? depositCents(total);
@@ -861,7 +867,7 @@ export async function sendContract(
     contract_url: publicUrl(`/sign/${token}`),
     deposit: formatMoney(depositAmount),
   }).catch(() => logActivity(contact.id, current.id, "contract", "The agreement notification could not be sent."));
-  await logActivity(contact.id, current.id, "contract", "Wedding agreement sent for signature.");
+  await logActivity(contact.id, current.id, "contract", `${(await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [current.pipeline_id]))?.kind === "wedding" ? "Wedding agreement" : "Production agreement"} sent for signature.`);
   return { token };
 }
 
@@ -989,6 +995,15 @@ export async function markInvoicePaid(token: string, via: string) {
       AND NOT EXISTS(SELECT 1 FROM stages WHERE id=deals.stage_id AND name='Delivered')`,args:[at,invoice.deal_id,invoice.id]});
   }
   await atomic(batch);
+  if (full?.kind === "deposit" && invoice.deal_id) {
+    const deal = await getDeal(invoice.deal_id);
+    const pipeline = deal ? await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [deal.pipeline_id]) : null;
+    const stage = deal ? await get<StageRow>("SELECT * FROM stages WHERE id = ?", [deal.stage_id]) : null;
+    if (deal && pipeline?.kind === "realestate" && stage && ["New Inquiry", "Quote Sent", "Contract Sent"].includes(stage.name)) {
+      const booked = await get<StageRow>("SELECT * FROM stages WHERE pipeline_id = ? AND name = 'Booked'", [deal.pipeline_id]);
+      if (booked) await moveDeal(deal.id, booked.id, "Booking paid.");
+    }
+  }
   return invoice;
 }
 
@@ -999,6 +1014,9 @@ export async function startStripeCheckout(token: string, origin: string) {
   );
   if (!invoice) throw new Error("Invoice not found");
   if (invoice.status === "paid") return { mode: "paid" as const, url: null };
+  if (invoice.status === "cancelled") throw new Error("This invoice was replaced. Use the newest link from your email.");
+  const ack = await get<{ ack_required: number; ack_at: string | null }>("SELECT ack_required, ack_at FROM invoices WHERE id = ?", [invoice.id]);
+  if (Number(ack?.ack_required) === 1 && !ack?.ack_at) throw new Error("Please read and acknowledge the service terms first.");
   if (!invoice.amount_cents) throw new Error("This invoice has no amount yet. Set the package price on the deal, then send a new agreement.");
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key && process.env.NODE_ENV==="production") throw Error("Online checkout is not connected yet.");
@@ -1096,7 +1114,10 @@ export async function createDelivery(input: {
   reception: string;
   driveFolder?: string;
   markDelivered?: boolean;
+  kind?: DeliveryKind;
+  links?: { key: string; url: string }[];
 }) {
+  const kind: DeliveryKind = input.kind === "realestate" || input.kind === "business" ? input.kind : "wedding";
   const readable = input.slug
     .trim()
     .toLowerCase()
@@ -1125,13 +1146,22 @@ export async function createDelivery(input: {
     reception = reception || matched.reception;
     driveNote = matched.note;
   }
-  const links = [highlight1080, highlight4k, ceremony, reception];
-  if (!links.some(Boolean) || links.some(link => link && !filmUrl(link))) {
-    throw new Error("Add at least one valid film link before publishing.");
+  const fields = mediaLinkFields(kind);
+  const mediaLinks = kind === "wedding" ? [] : fields
+    .map(field => ({ key: field.key, label: field.label, url: (input.links ?? []).find(link => link.key === field.key)?.url?.trim() ?? "" }))
+    .filter(link => link.url);
+  if (kind === "wedding") {
+    const links = [highlight1080, highlight4k, ceremony, reception];
+    if (!links.some(Boolean) || links.some(link => link && !filmUrl(link))) {
+      throw new Error("Add at least one valid film link before publishing.");
+    }
+  } else {
+    if (!mediaLinks.length || mediaLinks.some(link => !filmUrl(link.url))) throw new Error("Add at least one valid link before publishing.");
+    highlight1080 = highlight4k = ceremony = reception = "";
   }
   await run(
-    `INSERT INTO deliveries (id, contact_id, deal_id, slug, couple_names, wedding_date, venue, highlight_1080, highlight_4k, ceremony, reception, published, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+    `INSERT INTO deliveries (id, contact_id, deal_id, slug, couple_names, wedding_date, venue, highlight_1080, highlight_4k, ceremony, reception, published, created_at, kind, links_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
     [
       newId(),
       input.contactId,
@@ -1145,6 +1175,8 @@ export async function createDelivery(input: {
       ceremony,
       reception,
       now(),
+      kind,
+      JSON.stringify(mediaLinks),
     ],
   );
   if (driveNote) await logActivity(input.contactId, input.dealId || null, "delivery", driveNote);
@@ -1301,6 +1333,57 @@ export async function createInvoice(input: {
   return { id, token };
 }
 
+/** Realtors skip the signed agreement: one invoice for the full price, paid after they acknowledge the short terms. */
+export async function sendRealtorInvoice(dealId: string, pricing: { totalCents: number; packageName: string; packageDetails: string }) {
+  const deal = await getDeal(dealId);
+  if (!deal) throw new Error("Deal not found");
+  const contact = await getContact(deal.contact_id);
+  if (!contact) throw new Error("Contact not found");
+  if (!Number.isSafeInteger(pricing.totalCents) || pricing.totalCents < 1) throw new Error("Enter the price for this shoot.");
+  const open = await get<{ token: string }>(
+    "SELECT token FROM invoices WHERE deal_id = ? AND ack_required = 1 AND status != 'paid' AND status != 'cancelled' ORDER BY created_at DESC LIMIT 1",
+    [deal.id],
+  );
+  if (open) await run("UPDATE invoices SET status = 'cancelled' WHERE token = ?", [open.token]);
+  const packageName = pricing.packageName.trim() || deal.package_name || "Listing media";
+  await run(
+    "UPDATE deals SET value_cents = ?, package_name = ?, package_details = ?, deposit_cents = ?, updated_at = ? WHERE id = ?",
+    [pricing.totalCents, packageName, pricing.packageDetails.trim(), pricing.totalCents, now(), deal.id],
+  );
+  const place = deal.venue || deal.title || contactName(contact);
+  const invoice = await createInvoice({
+    contactId: contact.id,
+    dealId: deal.id,
+    kind: "deposit",
+    amountCents: pricing.totalCents,
+    title: `${packageName} — ${place}`,
+    dueAt: deal.event_date ? new Date(`${deal.event_date}T12:00:00`).toISOString() : undefined,
+  });
+  await run("UPDATE invoices SET ack_required = 1 WHERE id = ?", [invoice.id]);
+  const stage = await get<StageRow>("SELECT * FROM stages WHERE id = ?", [deal.stage_id]);
+  if (stage && ["New Inquiry", "Nurturing", "Appointment Booked", "Consultation Complete"].includes(stage.name)) {
+    const quote = await get<StageRow>("SELECT * FROM stages WHERE pipeline_id = ? AND name IN ('Quote Sent', 'Contract Sent') ORDER BY name DESC LIMIT 1", [deal.pipeline_id]);
+    if (quote) await moveDeal(deal.id, quote.id, "Booking invoice sent.");
+  }
+  await stopNurture(deal.id, "Stopped because a booking invoice was sent.");
+  const fresh = (await getDeal(deal.id))!;
+  await sendTemplate("realtor_invoice", contact, fresh, {
+    invoice_url: publicUrl(`/pay/${invoice.token}`),
+    total: formatMoney(pricing.totalCents),
+    venue: place,
+  }).catch(() => logActivity(contact.id, deal.id, "invoice", "The booking invoice email could not be sent."));
+  return { invoiceToken: invoice.token };
+}
+
+/** Records that the client ticked "I acknowledge" on the pay page, with the exact terms they saw. */
+export async function acknowledgeInvoiceTerms(token: string, ip: string, terms: string) {
+  const invoice = await get<{ id: string; contact_id: string; deal_id: string | null; ack_at: string | null }>("SELECT id, contact_id, deal_id, ack_at FROM invoices WHERE token = ?", [token]);
+  if (!invoice) throw new Error("Invoice not found");
+  if (invoice.ack_at) return;
+  await run("UPDATE invoices SET ack_at = ?, ack_ip = ?, ack_terms = ? WHERE id = ? AND ack_at IS NULL", [now(), ip, terms, invoice.id]);
+  await logActivity(invoice.contact_id, invoice.deal_id, "invoice", `Service terms acknowledged from ${ip}.`);
+}
+
 export async function sendEstimate(input: { dealId: string; catalogIds: string[]; notes?: string; depositCents?: number }) {
   const deal = await getDeal(input.dealId);
   if (!deal) throw new Error("Deal not found");
@@ -1376,6 +1459,35 @@ export async function acceptEstimate(token: string) {
     title: string;
   }>("SELECT * FROM estimates WHERE token = ?", [token]);
   if (!estimate) throw new Error("This estimate link is not valid.");
+  const estimateDeal = estimate.deal_id ? await getDeal(estimate.deal_id) : null;
+  const realtor = estimateDeal ? (await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [estimateDeal.pipeline_id]))?.kind === "realestate" : false;
+  if (realtor && estimateDeal) {
+    if (estimate.status === "accepted") {
+      // A second tap can arrive while the first is still creating the invoice: wait briefly for it.
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const invoice = await get<{ token: string }>("SELECT token FROM invoices WHERE deal_id = ? AND ack_required = 1 AND status != 'cancelled' ORDER BY created_at DESC LIMIT 1", [estimateDeal.id]);
+        if (invoice) return { already: true, contractToken: null, invoiceToken: invoice.token };
+        await new Promise(resolve => setTimeout(resolve, 150));
+      }
+      return { already: true, contractToken: null, invoiceToken: null };
+    }
+    if (!["sent", "viewed"].includes(estimate.status)) throw new Error("This estimate has changed. Ask Dylan for the latest version.");
+    const pricing = estimate.pricing_json ? JSON.parse(estimate.pricing_json) as { packageName?: string; packageDetails?: string } : null;
+    const claimed = await atomic([{ sql: "UPDATE estimates SET status='accepted', accepted_at=COALESCE(accepted_at,?) WHERE id=? AND status IN ('sent','viewed')", args: [now(), estimate.id] }]);
+    if (!claimed[0].rowsAffected) return acceptEstimate(token);
+    const { invoiceToken } = await sendRealtorInvoice(estimateDeal.id, {
+      totalCents: estimate.total_cents,
+      packageName: pricing?.packageName || estimate.title || "Listing media",
+      packageDetails: pricing?.packageDetails || "",
+    });
+    await run(
+      `UPDATE automation_jobs SET status = 'cancelled', finished_at = ?, detail = 'Estimate accepted.'
+       WHERE deal_id = ? AND workflow = 'post_consult' AND status = 'pending'`,
+      [now(), estimateDeal.id],
+    );
+    await logActivity(estimate.contact_id, estimateDeal.id, "estimate", "Estimate accepted. The booking invoice is ready.");
+    return { already: false, contractToken: null, invoiceToken };
+  }
   if (estimate.status === "accepted") {
     const contract = estimate.deal_id
       ? await get<{ token: string }>("SELECT token FROM contracts WHERE estimate_id=? OR (estimate_id IS NULL AND deal_id=?) ORDER BY estimate_id IS NULL, created_at DESC LIMIT 1", [estimate.id, estimate.deal_id])

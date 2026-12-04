@@ -4,6 +4,7 @@ import {
   addNote,
   applyStageRule,
   createDelivery,
+  sendRealtorInvoice,
   createInvoice,
   forceNextFollowUp,
   moveDeal,
@@ -107,6 +108,16 @@ export async function POST(request: Request) {
           packageName: String(body.packageName ?? ""),
           packageDetails: String(body.packageDetails ?? ""),
           depositCents: dollars(body.deposit),
+        });
+        return NextResponse.json({ ok: true, ...result });
+      }
+      case "send-realtor-invoice": {
+        const amount = String(body.total ?? "").trim();
+        if (!/^\$?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(amount)) throw new Error("Enter a dollar amount with up to two decimal places.");
+        const result = await sendRealtorInvoice(String(body.dealId), {
+          totalCents: Math.round(Number(amount.replace(/[$,]/g, "")) * 100),
+          packageName: String(body.packageName ?? ""),
+          packageDetails: String(body.packageDetails ?? ""),
         });
         return NextResponse.json({ ok: true, ...result });
       }
@@ -246,6 +257,8 @@ export async function POST(request: Request) {
           reception: String(body.reception ?? ""),
           driveFolder: String(body.driveFolder ?? ""),
           markDelivered: Boolean(body.markDelivered),
+          kind: body.kind === "realestate" || body.kind === "business" ? body.kind : "wedding",
+          links: Array.isArray(body.links) ? body.links.slice(0, 10).map((link: { key?: unknown; url?: unknown }) => ({ key: String(link?.key ?? ""), url: String(link?.url ?? "").slice(0, 2000) })) : [],
         });
         return NextResponse.json({ ok: true, slug });
       }

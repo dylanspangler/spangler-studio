@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { all, contactName, get, parseFields, parseTags, type ContactRow, type DealRow } from "@/lib/db";
 import { mergedEmailTemplates } from "@/lib/flows";
 import { formatMoney } from "@/lib/money";
+import { clientDetails } from "@/lib/dates";
 import { appUrl } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +18,8 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const { id } = await params;
   const contact = await get<ContactRow>("SELECT * FROM contacts WHERE id = ?", [id]);
   if (!contact) notFound();
-  const deals = await all<DealRow & { stage_name: string; pipeline_name: string }>(
-    `SELECT d.*, s.name AS stage_name, p.name AS pipeline_name
+  const deals = await all<DealRow & { stage_name: string; pipeline_name: string; pipeline_kind: string }>(
+    `SELECT d.*, s.name AS stage_name, p.name AS pipeline_name, p.kind AS pipeline_kind
      FROM deals d JOIN stages s ON s.id = d.stage_id JOIN pipelines p ON p.id = d.pipeline_id
      WHERE d.contact_id = ? ORDER BY d.updated_at DESC`,
     [id],
@@ -54,7 +55,10 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
     "SELECT id, title, amount_cents, status, token, due_at FROM invoices WHERE contact_id = ? ORDER BY created_at DESC",
     [id],
   );
-  const catalog = await all<{name:string; cents:number; details:string}>("SELECT name, price_cents AS cents, details FROM catalog_items WHERE active=1 AND kind IN ('wedding_package','addon') ORDER BY kind,price_cents");
+  const dealKind = deal?.pipeline_kind === "realestate" ? "realestate" : deal?.pipeline_kind === "business" ? "business" : "wedding";
+  const catalogKinds = dealKind === "realestate" ? ["real_estate"] : dealKind === "business" ? ["business"] : ["wedding_package", "addon"];
+  const catalog = (await all<{name:string; cents:number; details:string}>(`SELECT name, price_cents AS cents, details FROM catalog_items WHERE active=1 AND kind IN (${catalogKinds.map(() => "?").join(",")}) ORDER BY kind,price_cents`, catalogKinds))
+    .map(item => ({ ...item, details: clientDetails(item.details) }));
   const templates = await mergedEmailTemplates(contact.id, deal ?? null);
   const questionnaireStatus = questionnaire
     ? questionnaire.submitted_at
@@ -66,7 +70,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const deliveryState = relevant.some(d=>d.published) || deal?.stage_name==="Delivered" ? "Delivered"
     : relevant.length || ["In Production","Shot","Editing"].includes(deal?.stage_name||"") ? "In progress" : "Not delivered";
   const tool=(part:"contact"|"note"|"value"|"delivery")=>(
-      <ContactTools preview={process.env.STUDIO_STATIC_PREVIEW === "1"} part={part} status={deliveryState}
+      <ContactTools preview={process.env.STUDIO_STATIC_PREVIEW === "1"} part={part} status={deliveryState} dealKind={dealKind}
         contactId={contact.id}
         dealId={deal?.id ?? null}
         tags={parseTags(contact.tags)}
@@ -151,7 +155,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
       <div className="contact-editor">{tool("contact")}</div>
         <section className="contact-email rounded-xl border bg-card p-4">
           <h2 className="mb-2 font-medium">Email</h2>
-          <ReplyBox key={deal?.id ?? contact.id} contactId={contact.id} templates={templates} deal={deal ? {id:deal.id, venue:deal.venue, eventDate:deal.event_date, packageName:deal.package_name, valueCents:deal.value_cents, depositCents:deal.deposit_cents} : null} packages={catalog} />
+          <ReplyBox key={deal?.id ?? contact.id} contactId={contact.id} templates={templates} deal={deal ? {id:deal.id, kind:dealKind, venue:deal.venue, eventDate:deal.event_date, packageName:deal.package_name, valueCents:deal.value_cents, depositCents:deal.deposit_cents} : null} packages={catalog} />
         </section>
       <div className="contact-history">
         {tool("note")}

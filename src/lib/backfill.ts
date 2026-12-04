@@ -45,6 +45,15 @@ export async function backfillStudio() {
       "Hi {{first_name}},\n\nThanks for reaching out. I have your project details and will reply with availability and next steps.\n\nDylan\nSpangler Media",
     ],
   );
+  await rawRun(
+    `INSERT OR IGNORE INTO email_templates (key, name, subject, body) VALUES
+     ('realtor_invoice', 'Spangler Media: realtor booking invoice', 'Your Spangler Media booking for {{venue}}', ?),
+     ('delivery_review_media', 'Spangler Media: after delivery review', 'Thanks for working with Spangler Media', ?)`,
+    [
+      "Hi {{first_name}},\n\nHere is your booking for {{package_name}} at {{venue}}:\n{{invoice_url}}\n\nThe total is {{total}}. Review the short service terms on that page, tick the box, and pay to lock in the shoot.\n\nAny questions, just reply here.\n\nDylan\nSpangler Media",
+      "Hi {{first_name}},\n\nThanks again for the project. If you were happy with the work, a short review helps other businesses and agents find me:\nREVIEW_LINK\n\nYour files are always here: {{delivery_url}}\n\nDylan\nSpangler Media",
+    ],
+  );
   if (!(await has("SELECT COUNT(*) AS c FROM settings WHERE key = 'availability'"))) {
     await rawRun("INSERT INTO settings (key, value) VALUES ('availability', ?)", [JSON.stringify(DEFAULT_AVAILABILITY)]);
   }

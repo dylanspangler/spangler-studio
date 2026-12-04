@@ -21,7 +21,7 @@ export default async function PayPage({
   if (query.session_id && process.env.STRIPE_SECRET_KEY) {
     await confirmStripeSession(token, query.session_id).catch(() => null);
   }
-  const invoice = await get<InvoiceSummaryData & { pipeline_kind: string | null }>(
+  const invoice = await get<InvoiceSummaryData & { pipeline_kind: string | null; ack_required: number; ack_at: string | null }>(
     `SELECT i.*, COALESCE(json_extract(ct.snapshot_json, '$.clientName'), trim(c.first_name || ' ' || c.last_name)) AS name,
        COALESCE(json_extract(ct.snapshot_json, '$.eventDate'), d.event_date) AS event_date,
        COALESCE(json_extract(ct.snapshot_json, '$.venue'), d.venue) AS venue, p.kind AS pipeline_kind
@@ -38,6 +38,8 @@ export default async function PayPage({
         token={token}
         status={invoice.status}
         stripeOn={Boolean(process.env.STRIPE_SECRET_KEY)}
+        termsRequired={Number(invoice.ack_required) === 1}
+        acknowledgedAt={invoice.ack_at}
       />
       </div>
     </div>

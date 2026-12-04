@@ -51,7 +51,9 @@ async function main() {
     assert.equal((await get<{deal_id:string}>("SELECT deal_id FROM email_log WHERE subject='QA failed reply'"))?.deal_id,anotherWedding.dealId);
     await assert.rejects(sendReply(contactId,"QA invalid","QA body","missing-project"));
     const listing = await (await submit("realestate","2030-01-02")).json();
-    assert.ok((await sendContract(listing.dealId,{totalCents:30000})).token);
+    await assert.rejects(sendContract(listing.dealId,{totalCents:30000}), /booking invoice/);
+    const { sendRealtorInvoice } = await import("../src/lib/flows");
+    assert.ok((await sendRealtorInvoice(listing.dealId,{totalCents:30000,packageName:"Listing photos",packageDetails:""})).invoiceToken);
     for (const [id,when] of [["qa-old","2026-01-01"],["qa-new","2026-01-02"]]) {
       await run("INSERT INTO estimates(id,contact_id,deal_id,token,title,status,created_at) VALUES(?,?,?,?,?,'sent',?)", [id,contactId,dealId,randomUUID(),id,when]);
     }

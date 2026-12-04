@@ -1,5 +1,6 @@
 import type { AgreementSnapshot } from "@/lib/agreement-snapshot";
 import { notFound } from "next/navigation";
+import { BusinessAgreement } from "@/components/business-agreement";
 import { ClientAgreement } from "@/components/client-agreement";
 import { SignForm } from "@/components/sign-form";
 import { packages } from "@/lib/content";
@@ -32,6 +33,30 @@ export async function ContractDocument({ token, preview = false }: { token: stri
   const saved = contract.snapshot_json ? JSON.parse(contract.snapshot_json) as AgreementSnapshot : null;
   const total = saved?.total ?? deal?.value_cents ?? 0;
   const deposit = saved?.deposit ?? deal?.deposit_cents ?? depositCents(total);
+  const pipeline = deal ? await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [deal.pipeline_id]) : null;
+  const signatureSlot = preview || contract.status === "signed" ? null : <SignForm token={token} signed={false} embedded />;
+  if (pipeline && pipeline.kind !== "wedding") {
+    return (
+      <div className="min-h-screen bg-neutral-200 py-8 print:bg-white print:py-0">
+        <BusinessAgreement
+          enteredOn={longDate(contract.created_at)}
+          eventDate={longDate(saved?.eventDate ?? deal?.event_date ?? "")}
+          venue={saved?.venue ?? deal?.venue ?? ""}
+          clientName={saved?.clientName ?? (contact ? contactName(contact) : "")}
+          clientEmail={saved?.clientEmail ?? contact?.email ?? ""}
+          clientPhone={saved?.clientPhone ?? contact?.phone ?? ""}
+          company={contact?.company ?? ""}
+          total={total ? formatMoney(total) : ""}
+          deposit={total ? formatMoney(deposit) : ""}
+          finalPayment={total ? formatMoney(total - deposit) : ""}
+          packageName={saved?.packageName ?? deal?.package_name ?? ""}
+          packageDetails={saved?.packageDetails ?? deal?.package_details ?? ""}
+          clientSignature={contract.status === "signed" ? contract.signer_name : null}
+          signatureSlot={signatureSlot}
+        />
+      </div>
+    );
+  }
   return (
     <div className="min-h-screen bg-neutral-200 py-8 print:bg-white print:py-0">
       <ClientAgreement
@@ -49,7 +74,7 @@ export async function ContractDocument({ token, preview = false }: { token: stri
         packageName={saved?.packageName ?? deal?.package_name ?? ""}
         packageDetails={saved?.packageDetails ?? (deal?.package_details || (pkg ? pkg.items.join(", ") : ""))}
         clientSignature={contract.status === "signed" ? contract.signer_name : null}
-        signatureSlot={preview || contract.status === "signed" ? null : <SignForm token={token} signed={false} embedded />}
+        signatureSlot={signatureSlot}
       />
     </div>
   );
