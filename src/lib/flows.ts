@@ -516,7 +516,7 @@ export async function processDueAutomations(asOf = new Date()) {
         continue;
       }
       ran++;
-      const detail = await runAutomationJob(job);
+      const detail = await runAutomationJob(job, asOf);
       // "waiting" leaves the job queued so it runs once the blocker (such as a missing review link) is fixed.
       if (detail.status === "waiting") ran--;
       else await finishJob(job.id, detail.status, detail.detail);
@@ -549,7 +549,7 @@ export async function setWorkflowEnabled(key: string, enabled: boolean) {
   await run("UPDATE workflows SET enabled = ? WHERE key = ?", [enabled ? 1 : 0, key]);
 }
 
-async function runAutomationJob(job: { id: string; workflow: string; step: string; deal_id: string | null; contact_id: string | null }) {
+async function runAutomationJob(job: { id: string; workflow: string; step: string; deal_id: string | null; contact_id: string | null }, asOf = new Date()) {
   if (!job.deal_id) return { status: "skipped", detail: "No deal on this job." };
   const deal = await getDeal(job.deal_id);
   const contact = job.contact_id ? await getContact(job.contact_id) : deal ? await getContact(deal.contact_id) : null;
@@ -602,7 +602,7 @@ async function runAutomationJob(job: { id: string; workflow: string; step: strin
     return { status: "done", detail: `Post-consult email ${sent.status}.` };
   }
   if (job.workflow === "balance_due") {
-    return sendThirtyDayNotice(contact, deal);
+    return sendThirtyDayNotice(contact, deal, asOf);
   }
   if (job.workflow === "after_delivery") {
     if (stage?.kind === "lost") return { status: "skipped", detail: "The deal is marked lost." };
@@ -624,7 +624,7 @@ async function runAutomationJob(job: { id: string; workflow: string; step: strin
   return { status: "skipped", detail: `Unknown workflow ${job.workflow}.` };
 }
 
-async function sendThirtyDayNotice(contact: ContactRow, deal: DealRow) {
+async function sendThirtyDayNotice(contact: ContactRow, deal: DealRow, asOf = new Date()) {
   const stage = await get<StageRow>("SELECT * FROM stages WHERE id = ?", [deal.stage_id]);
   if (!stage || !["Contract Signed", "Deposit Paid", "Delivered"].includes(stage.name)) {
     return { status: "skipped", detail: "The second payment waits until the agreement is signed." };
@@ -645,7 +645,7 @@ async function sendThirtyDayNotice(contact: ContactRow, deal: DealRow) {
     invoice_url: publicUrl(`/pay/${invoice.token}`),
   }, `\n\nThe second payment, the remaining balance, is here:\n${publicUrl(`/pay/${invoice.token}`)}\n`);
   if (sent.status === "failed") return { status: "failed", detail: sent.error || "Email delivery failed." };
-  await run("UPDATE questionnaires SET sent_at = COALESCE(sent_at, ?) WHERE deal_id = ?", [now(), deal.id]);
+  await run("UPDATE questionnaires SET sent_at = COALESCE(sent_at, ?) WHERE deal_id = ?", [asOf.toISOString(), deal.id]);
   return { status: "done", detail: `30-day questionnaire and second payment ${sent.status}.` };
 }
 
@@ -703,7 +703,7 @@ async function scanQuestionnaires(asOf: Date) {
         results.push({ id: row.id, status: "failed", detail: sent.error || "Email delivery failed." });
         continue;
       }
-      await run("UPDATE questionnaires SET sent_at = ? WHERE id = ?", [now(), row.id]);
+      await run("UPDATE questionnaires SET sent_at = ? WHERE id = ?", [asOf.toISOString(), row.id]);
       results.push({ id: row.id, status: "done", detail: `Questionnaire ${sent.status}.` });
       continue;
     }
@@ -715,7 +715,7 @@ async function scanQuestionnaires(asOf: Date) {
           results.push({ id: row.id, status: "failed", detail: sent.error || "Email delivery failed." });
           continue;
         }
-        await run("UPDATE questionnaires SET reminder_sent_at = ? WHERE id = ?", [now(), row.id]);
+        await run("UPDATE questionnaires SET reminder_sent_at = ? WHERE id = ?", [asOf.toISOString(), row.id]);
         results.push({ id: row.id, status: "done", detail: `Questionnaire reminder ${sent.status}.` });
       }
     }
@@ -984,7 +984,7 @@ export async function markInvoicePaid(token: string, via: string) {
   ];
   if(full?.kind==="deposit"){
     batch.unshift({sql:`UPDATE contacts SET tags=json_insert(COALESCE(NULLIF(tags,''),'[]'),'$[#]','deposit-paid') WHERE id=? AND NOT EXISTS(SELECT 1 FROM json_each(contacts.tags) WHERE value='deposit-paid')`,args:[invoice.contact_id]});
-    if(invoice.deal_id) batch.unshift({sql:`UPDATE deals SET stage_id=(SELECT s.id FROM stages s JOIN stage_rules r ON r.target_stage=s.name WHERE s.pipeline_id=deals.pipeline_id AND r.key IN ('deposit_paid','deposit_completed') AND r.enabled=1 LIMIT 1),nurture_stopped=1,updated_at=?
+    if(invoice.deal_id) batch.unshift({sql:`UPDATE deals SET stage_id=(SELECT s.id FROM stages s JOIN stage_rules r ON r.target_stage=s.name WHERE s.pipeline_id=deals.pipeline_id AND r.key IN ('deposit_paid','deposit_completed') AND r.enabled=1 ORDER BY CASE r.key WHEN 'deposit_paid' THEN 0 ELSE 1 END LIMIT 1),nurture_stopped=1,updated_at=?
       WHERE id=? AND EXISTS(SELECT 1 FROM invoices WHERE id=? AND status!='paid') AND EXISTS(SELECT 1 FROM stages s JOIN stage_rules r ON r.target_stage=s.name WHERE s.pipeline_id=deals.pipeline_id AND r.key IN ('deposit_paid','deposit_completed') AND r.enabled=1)
       AND NOT EXISTS(SELECT 1 FROM stages WHERE id=deals.stage_id AND name='Delivered')`,args:[at,invoice.deal_id,invoice.id]});
   }
