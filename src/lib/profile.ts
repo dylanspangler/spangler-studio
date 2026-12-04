@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { get, run } from "./db";
 import { loadAvailability, type AvailabilitySettings } from "./calendar";
-import { passwordMatches } from "./auth";
+import { hashPassword, passwordMatches } from "./auth";
 
 export type BusinessProfile = {
   businessName: string;
@@ -85,7 +85,7 @@ export async function saveProfile(form: FormData) {
     if (nextPassword !== confirm) throw new Error("New passwords do not match.");
     await run(
       "INSERT INTO settings (key, value) VALUES ('admin_password', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-      [nextPassword],
+      [await hashPassword(nextPassword)],
     );
   }
   return profile;

@@ -1,4 +1,30 @@
+import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import { SignJWT, jwtVerify } from "jose";
+
+const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
+const HASH_PREFIX = "scrypt$";
+
+/** Stored form of a password: scrypt$<salt hex>$<hash hex>. The plain text is never saved. */
+export async function hashPassword(password: string) {
+  const salt = randomBytes(16);
+  const hash = await scrypt(password, salt, 64);
+  return `${HASH_PREFIX}${salt.toString("hex")}$${hash.toString("hex")}`;
+}
+
+async function verifyHash(password: string, stored: string) {
+  const [, saltHex, hashHex] = stored.split("$");
+  if (!saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  if (!expected.length) return false;
+  const actual = await scrypt(password, Buffer.from(saltHex, "hex"), expected.length);
+  return timingSafeEqual(actual, expected);
+}
+
+function plainEquals(a: string, b: string) {
+  const left = Buffer.from(a), right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
 import { cookies } from "next/headers";
 
 export const SESSION_COOKIE = "studio_session";
@@ -30,20 +56,24 @@ function secret() {
 
 export async function passwordMatches(password: string) {
   if(process.env.NODE_ENV==="production" && (usingDefaultPassword() || usingDefaultSecret())) return false;
-  let expected = readEnv("ADMIN_PASSWORD") || DEV_PASSWORD;
+  let saved: string | undefined;
   try {
     const { get } = await import("./db");
-    const saved = await get<{ value: string }>("SELECT value FROM settings WHERE key = 'admin_password'");
-    if (saved?.value) expected = saved.value;
+    saved = (await get<{ value: string }>("SELECT value FROM settings WHERE key = 'admin_password'"))?.value || undefined;
   } catch {
     // Settings are not ready yet; the environment password still works.
   }
-  if (password.length !== expected.length) return false;
-  let mismatch = 0;
-  for (let i = 0; i < password.length; i++) {
-    mismatch |= password.charCodeAt(i) ^ expected.charCodeAt(i);
+  if (!saved) return plainEquals(password, readEnv("ADMIN_PASSWORD") || DEV_PASSWORD);
+  if (saved.startsWith(HASH_PREFIX)) return verifyHash(password, saved);
+  // A password saved before hashing existed: accept it, then replace it with its hash.
+  if (!plainEquals(password, saved)) return false;
+  try {
+    const { run } = await import("./db");
+    await run("UPDATE settings SET value = ? WHERE key = 'admin_password' AND value = ?", [await hashPassword(password), saved]);
+  } catch {
+    // The login still succeeds; the upgrade is retried next time.
   }
-  return mismatch === 0;
+  return true;
 }
 
 export async function signSession() {

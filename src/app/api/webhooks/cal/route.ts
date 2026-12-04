@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { bookConsultation } from "@/lib/flows";
 import { buildSlots } from "@/lib/booking";
@@ -5,9 +6,17 @@ import { openSlots } from "@/lib/calendar";
 
 export async function POST(request: Request) {
   const secret = process.env.CAL_WEBHOOK_SECRET;
-  if (secret) {
-    const header = request.headers.get("x-webhook-secret") || request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-    if (header !== secret) return NextResponse.json({ error: "Invalid webhook secret." }, { status: 401 });
+  if (!secret) {
+    // Without a secret anyone could book consultations for any email address.
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json({ error: "Cal.com webhook is not configured." }, { status: 503 });
+    }
+  } else {
+    const header = request.headers.get("x-webhook-secret") || request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    const given = Buffer.from(header), expected = Buffer.from(secret);
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      return NextResponse.json({ error: "Invalid webhook secret." }, { status: 401 });
+    }
   }
   const body = (await request.json().catch(() => null)) as {
     email?: string;

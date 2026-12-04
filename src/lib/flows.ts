@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { agreementSnapshot, type AgreementSnapshot } from "./agreement-snapshot";
 import { filmUrl } from "./delivery";
 import { packages } from "./content";
@@ -1037,11 +1038,15 @@ export async function createDelivery(input: {
   driveFolder?: string;
   markDelivered?: boolean;
 }) {
-  const slug = input.slug
+  const readable = input.slug
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+    .replace(/^-|-$/g, "")
+    .slice(0, 60)
+    .replace(/-$/, "");
+  // The random ending keeps a gallery from being found by guessing the couple's names.
+  const slug = readable ? `${readable}-${randomBytes(5).toString("hex")}` : "";
   const contact = await getContact(input.contactId);
   if (!contact || !input.coupleNames.trim()) throw new Error("Choose a client and enter the gallery title.");
   if (input.dealId && (await getDeal(input.dealId))?.contact_id !== input.contactId) throw new Error("Choose a project for this client.");

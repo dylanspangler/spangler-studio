@@ -22,13 +22,13 @@ Local sign-in, until you set a password:
 - Email: `dylan@spanglermediaco.com`
 - Password: `clinton-studio`
 
-The first launch creates `data/studio.db` and fills it with demo couples, both other pipelines, a delivery page at `/d/nora-and-luis`, and a signable agreement at `/sign/sign_hannah`.
+The first launch creates `data/studio.db` and fills it with demo couples, both other pipelines, a delivery page at `/d/nora-and-luis` (galleries you publish get a random ending, like `/d/nora-and-luis-3f9a1c7b2e`, so they cannot be guessed), and a signable agreement at `/sign/sign_hannah`.
 
 ## What the main loop does
 
 1. A couple submits the eight-field inquiry on `/inquire` (name, email, phone, wedding date, venue, budget, details, how they found you). That creates a contact and a Wedding Projects deal.
 2. Three follow-ups are scheduled (day 1, day 3, and day 7). If they never book, the deal moves to Cold / Lost.
-3. Booking a 30-minute consultation (`/book`) moves the deal to Appointment Booked and cancels those follow-ups. Notice is 24 hours. The window is 21 days. Hours are Monday–Saturday, 10:00–4:00 Eastern.
+3. Booking a 30-minute consultation (`/book`) moves the deal to Appointment Booked and cancels those follow-ups. Notice is 24 hours. The window is 21 days. Hours are Monday–Saturday, 9:00 AM–8:00 PM Eastern (the last 30-minute call starts at 7:30), with a 30-minute gap kept around other calls and calendar events.
 4. After the consult, send an estimate from Tools → Estimates. That emails the couple and, if the post-consult automation is on, follows up two days later if they have not accepted. Accepting the estimate sends the agreement and a 50% deposit invoice.
 5. The couple types their name on the agreement. The signature, time, and IP are stored.
 6. Signing creates the deposit invoice if one is not already open. With no Stripe key, the pay page records a test payment and does not charge a card.
@@ -55,7 +55,7 @@ Copy `.env.example` to `.env.local`.
 | `CRON_SECRET` | Bearer token for `POST /api/cron/automations`. |
 | `FOLLOWUP_MINUTES` | Optional. If set, follow-ups are spaced in minutes instead of days, for testing. |
 | `NEXT_PUBLIC_CAL_LINK` | Optional Cal.com link shown under the native calendar. |
-| `CAL_WEBHOOK_SECRET` | If set, `POST /api/webhooks/cal` must send it as `x-webhook-secret`. |
+| `CAL_WEBHOOK_SECRET` | `POST /api/webhooks/cal` must send it as `x-webhook-secret`. Required in production: the webhook is refused until it is set. |
 | `IMPORT_CONTACTS_CSV` | Path for `npm run import:contacts`. |
 | `GOOGLE_DRIVE_ACCESS_TOKEN` | Lists a delivery folder and matches film filenames. Optional. |
 | `GOOGLE_DRIVE_API_KEY` | Same listing when you do not have a user token. Optional. |
