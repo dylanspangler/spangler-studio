@@ -5,6 +5,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { reServicesNeeded } from "@/lib/content";
+import { AnimatedCheck } from "@/components/success-moment";
 
 export function LeadForm({ kind }: { kind: "business" | "realestate" }) {
   const [error, setError] = useState("");
@@ -53,7 +54,15 @@ export function LeadForm({ kind }: { kind: "business" | "realestate" }) {
   }
 
   if (done) {
-    return <p className="border border-neutral-200 p-6">Thanks for the inquiry. We check the inbox and will be in touch shortly.</p>;
+    return (
+      <div className="border border-neutral-200 p-8 text-center" role="status">
+        <AnimatedCheck size={72} />
+        <h3 className="success-rise mt-5 text-2xl font-semibold" style={{ animationDelay: "0.5s" }}>Request received</h3>
+        <p className="success-rise mx-auto mt-2 max-w-md text-neutral-700" style={{ animationDelay: "0.6s" }}>
+          Thanks for reaching out. Dylan will reply with availability and next steps.
+        </p>
+      </div>
+    );
   }
 
   return (

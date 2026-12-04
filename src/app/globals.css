@@ -272,3 +272,18 @@
 
 [data-stage-tone="Lost"] { border-top-color: #b62436; background: #fdf0f1; }
 [data-stage-tone="Lost"] .pipeline-label { border-color: #db9e99; background: #fcebea; color: #893a35; }
+
+/* Client confirmation moment (components/success-moment.tsx) */
+@keyframes success-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes success-pop { from { opacity: 0; transform: translateY(14px) scale(.96) } to { opacity: 1; transform: none } }
+@keyframes success-draw { to { stroke-dashoffset: 0 } }
+@keyframes success-rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.success-backdrop { animation: success-fade .25s ease-out both }
+.success-card { animation: success-pop .45s cubic-bezier(.2,.9,.3,1.15) both }
+.success-ring { stroke-dasharray: 240; stroke-dashoffset: 240; animation: success-draw .6s .15s ease-out forwards; transform: rotate(-90deg); transform-origin: center }
+.success-tick { stroke-dasharray: 50; stroke-dashoffset: 50; animation: success-draw .35s .6s ease-out forwards }
+.success-rise { animation: success-rise .4s ease-out both }
+@media (prefers-reduced-motion: reduce) {
+  .success-backdrop, .success-card, .success-rise { animation: none }
+  .success-ring, .success-tick { animation: none; stroke-dashoffset: 0 }
+}

@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { CalendarCheck, Check, Clock3 } from "lucide-react";
+import { CalendarCheck, Clock3 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { buildSlots, validCallPhone, BOOKING_TZ, type Slot } from "@/lib/booking";
 import { callCalendar } from "@/lib/ical";
+import { AnimatedCheck } from "./success-moment";
 
 type Availability = {days:Record<string,Slot[]>;timezone:string;minutes:number;notice:string};
 type Confirmation = {appointmentId:string;start:string;end:string};
@@ -70,13 +71,14 @@ export function BookingForm({ preview }: { preview: boolean }) {
     const ics=callCalendar([{id:done.appointmentId,start:done.start,end:done.end,title:"Consultation with Dylan · Spangler Studio"}]);
     const firstName = contact.fullName.trim().split(/\s+/)[0];
     return <section className="brief-form !gap-5 text-center" role="status">
-      <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-800"><Check size={32} aria-hidden /></div>
-      <div>
+      <AnimatedCheck />
+      <div className="success-rise" style={{animationDelay:"0.55s"}}>
         <h2 className="!text-3xl">{preview ? "Your sample call is booked!" : firstName ? `Thanks, ${firstName}! Your call is booked.` : "Thanks! Your call is booked."}</h2>
         <p className="mt-2 text-sm text-slate-700">{preview ? "Your booking was submitted in this preview." : "Your booking was submitted. I’m looking forward to hearing more about your plans. — Dylan"}</p>
       </div>
-      <p className="mx-auto flex items-center gap-2 rounded-xl bg-sky-50 px-4 py-3 font-medium text-[#17384a]"><CalendarCheck size={20} aria-hidden /> {format(done.start,true)} · {schedule?.minutes} minutes</p>
-      <a className="mx-auto w-fit rounded-xl bg-[#164565] px-4 py-3 text-sm font-semibold text-white hover:bg-[#205b80]" download="studio-consultation.ics" href={"data:text/calendar;charset=utf-8,"+encodeURIComponent(ics)}>Add to my calendar</a>
+      <p className="success-rise mx-auto flex items-center gap-2 rounded-xl bg-sky-50 px-4 py-3 font-medium text-[#17384a]" style={{animationDelay:"0.7s"}}><CalendarCheck size={20} aria-hidden /> {format(done.start,true)} · {schedule?.minutes} minutes</p>
+      <p className="success-rise text-sm text-slate-700" style={{animationDelay:"0.8s"}}>{"Dylan will call you at " + contact.phone + "."}</p>
+      <a className="success-rise mx-auto w-fit rounded-xl bg-[#164565] px-4 py-3 text-sm font-semibold text-white hover:bg-[#205b80]" download="studio-consultation.ics" href={"data:text/calendar;charset=utf-8,"+encodeURIComponent(ics)}>Add to my calendar</a>
     </section>;
   }
 

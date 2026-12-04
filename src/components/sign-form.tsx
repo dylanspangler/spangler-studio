@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SuccessMoment } from "./success-moment";
 
 export function SignForm({ token, signed, embedded = false }: { token: string; signed: boolean; embedded?: boolean }) {
   const [name, setName] = useState("");
@@ -9,6 +10,7 @@ export function SignForm({ token, signed, embedded = false }: { token: string; s
   const [done, setDone] = useState(signed);
   const [invoice, setInvoice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -18,28 +20,41 @@ export function SignForm({ token, signed, embedded = false }: { token: string; s
     }
     setPending(true);
     setError("");
-    const response = await fetch("/api/contracts/sign", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, signerName: name, agreed: agree }),
-    });
-    const data = (await response.json()) as { error?: string; invoiceToken?: string | null };
+    let response: Response, data: { error?: string; invoiceToken?: string | null };
+    try {
+      response = await fetch("/api/contracts/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, signerName: name, agreed: agree }),
+      });
+      data = (await response.json().catch(() => ({}))) as typeof data;
+    } catch {
+      setPending(false);
+      setError("The connection dropped before your signature was saved. Check your internet and press Sign again.");
+      return;
+    }
     setPending(false);
     if (!response.ok) {
       setError(data.error || "Could not sign.");
       return;
     }
-    if (data.invoiceToken) {
-      window.location.href = `/pay/${data.invoiceToken}`;
-      return;
-    }
     setDone(true);
-    if (data.invoiceToken) setInvoice(data.invoiceToken);
+    setInvoice(data.invoiceToken ?? null);
+    setCelebrate(true);
   }
 
   if (done) {
     return (
       <div className={embedded ? "text-sm" : "border border-neutral-300 bg-white p-6"}>
+        {celebrate ? (
+          <SuccessMoment
+            title="Agreement signed"
+            message={`Thank you${name.trim() ? `, ${name.trim().split(/\s+/)[0]}` : ""}. Your signature is saved with the agreement, and your date is one step from being held.`}
+            next={invoice ? { href: `/pay/${invoice}`, label: "Continue to your deposit", autoSeconds: 5 } : undefined}
+            onClose={() => setCelebrate(false)}
+            closeLabel={invoice ? "Stay on the agreement" : "Done"}
+          />
+        ) : null}
         <p className="script text-4xl leading-none">{name || "Signed"}</p>
         <p className="mt-2 text-xs text-neutral-700">Your name, the time, and the IP address are stored with the agreement.</p>
         {invoice ? (
