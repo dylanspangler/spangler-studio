@@ -5,6 +5,8 @@ import { AnimatedCheck } from "@/components/success-moment";
 import { get } from "@/lib/db";
 import { confirmStripeSession } from "@/lib/flows";
 import { formatMoney } from "@/lib/money";
+import { ExperienceCheck } from "@/components/experience-check";
+import { existingFeedback } from "@/lib/feedback";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: { absolute: "Payment received" }, robots: { index: false, follow: false } };
@@ -27,8 +29,8 @@ export default async function ConfirmedPage({
   if (returningFromCheckout) {
     await confirmStripeSession(token, query.session_id!).catch(() => null);
   }
-  const invoice = await get<{ title: string; status: string; deal_id: string | null; kind: string | null; amount_cents: number }>(
-    "SELECT title, status, deal_id, kind, amount_cents FROM invoices WHERE token = ?",
+  const invoice = await get<{ id: string; title: string; status: string; deal_id: string | null; kind: string | null; amount_cents: number }>(
+    "SELECT id, title, status, deal_id, kind, amount_cents FROM invoices WHERE token = ?",
     [token],
   );
   if (!invoice) notFound();
@@ -60,6 +62,7 @@ export default async function ConfirmedPage({
   }
 
   const deposit = invoice.kind === "deposit" || invoice.title.startsWith("50% deposit");
+  const feedback = deposit ? await existingFeedback(invoice.id) : null;
   return (
     <div className="min-h-screen bg-[#f6f4f1]">
       <div className="mx-auto max-w-xl px-4 py-16" role="status">
@@ -91,6 +94,11 @@ export default async function ConfirmedPage({
                 <li>Reach out any time with questions.</li>
               </ol>
             )}
+          </div>
+        ) : null}
+        {deposit ? (
+          <div className="success-rise mt-6" style={{ animationDelay: "0.8s" }}>
+            <ExperienceCheck token={token} initial={feedback} wedding={wedding} preview={process.env.STUDIO_STATIC_PREVIEW === "1"} />
           </div>
         ) : null}
         <p className="success-rise mt-8 text-center text-sm" style={{ animationDelay: "0.85s" }}>

@@ -17,8 +17,16 @@ const eslintConfig = [
       ".next/**",
       "out/**",
       "build/**",
+      "dist/**",
+      "preview/**",
+      "review/**",
       "next-env.d.ts",
     ],
+  },
+  {
+    // Playwright journeys are plain Node scripts.
+    files: ["scripts/**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
   },
 ];
 

@@ -1,6 +1,6 @@
 import { filmUrl, parseDeliveryLinks, type DeliveryKind } from "@/lib/delivery";
 import Link from "next/link";
-import { Download, Film, FolderDown, Images, Smartphone } from "lucide-react";
+import { Download, Film, FolderDown, Images, Smartphone, Star } from "lucide-react";
 
 export type GalleryDetails = {
   couple_names: string;
@@ -16,8 +16,8 @@ export type GalleryDetails = {
 
 const mediaIcons = { branded: Film, unbranded: Film, social: Smartphone, photos: Images, all: FolderDown } as const;
 
-export function FilmGallery({ row, preview = false }: { row: GalleryDetails; preview?: boolean }) {
-  if (row.kind === "realestate" || row.kind === "business") return <MediaGallery row={row} preview={preview} />;
+export function FilmGallery({ row, preview = false, reviewUrl = "" }: { row: GalleryDetails; preview?: boolean; reviewUrl?: string }) {
+  if (row.kind === "realestate" || row.kind === "business") return <MediaGallery row={row} preview={preview} reviewUrl={reviewUrl} />;
   const Title = preview ? "h3" : "h1";
   const films = [
     { title: "Highlight film", format: "1080p", href: row.highlight_1080 },
@@ -54,13 +54,20 @@ export function FilmGallery({ row, preview = false }: { row: GalleryDetails; pre
             ))}
           </ul>
         </> : <p className="mt-3 text-slate-300">Your films will appear here once they’ve been added to the gallery.</p>}
+        {reviewUrl && films.length ? (
+          <div className="mt-10 rounded-2xl border border-sky-100/15 bg-[#102942] p-6 text-center">
+            <p className="font-serif text-2xl">Loved your films?</p>
+            <p className="mt-2 text-slate-300">A quick Google review helps other couples find DS Wedding Films. It only takes a minute.</p>
+            <a href={reviewUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-full bg-sky-100 px-5 py-2.5 text-sm font-semibold text-[#0b2540] hover:bg-white"><Star size={16} aria-hidden /> Leave a Google review</a>
+          </div>
+        ) : null}
         {!preview && <Link href="/" className="mt-12 inline-block text-sm text-sky-200 underline underline-offset-4">DS Wedding Films</Link>}
       </section>
     </div>
   );
 }
 
-function MediaGallery({ row, preview }: { row: GalleryDetails; preview: boolean }) {
+function MediaGallery({ row, preview, reviewUrl }: { row: GalleryDetails; preview: boolean; reviewUrl: string }) {
   const Title = preview ? "h3" : "h1";
   const links = parseDeliveryLinks(row.links_json);
   const realtor = row.kind === "realestate";
@@ -99,6 +106,13 @@ function MediaGallery({ row, preview }: { row: GalleryDetails; preview: boolean 
           </ul>
           <p className="mt-6 text-sm text-neutral-500">Files open in Google Drive, where you can watch or download them.</p>
         </> : <p className="mt-3 text-neutral-600">Your files will appear here once they have been added.</p>}
+        {reviewUrl && links.length ? (
+          <div className="mt-8 rounded-xl border bg-white p-6 text-center shadow-sm">
+            <p className="text-lg font-semibold">Happy with the work?</p>
+            <p className="mt-1 text-neutral-600">A quick Google review helps other {realtor ? "agents" : "businesses"} find Spangler Media.</p>
+            <a href={reviewUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#0c5270] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0a4560]"><Star size={16} aria-hidden /> Leave a Google review</a>
+          </div>
+        ) : null}
       </section>
     </div>
   );

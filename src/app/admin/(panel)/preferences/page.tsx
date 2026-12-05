@@ -2,6 +2,7 @@ import { loadAvailability } from "@/lib/calendar";
 import { loadProfile } from "@/lib/profile";
 import { googleCalendarAuthorized } from "@/lib/calendar";
 import { loadReferrals } from "@/lib/wedding-dates";
+import { loadReviewLinks } from "@/lib/reviews";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
   const profile = await loadProfile();
   const hours = await loadAvailability();
   const referrals = await loadReferrals();
+  const reviewLinks = await loadReviewLinks();
   const calendarOn = googleCalendarAuthorized();
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
@@ -95,6 +97,29 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
           <input name="confirmPassword" type="password" autoComplete="new-password" placeholder="Confirm new password" className="h-10 rounded-md border px-2" />
         </fieldset>
         <button className="h-10 rounded-md bg-primary px-4 text-sm text-primary-foreground">Save preferences</button>
+      </form>
+      <form
+        id="reviews"
+        className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+        action={async (formData) => {
+          "use server";
+          const { redirect } = await import("next/navigation");
+          const { isAdmin } = await import("@/lib/auth");
+          const { saveReviewLinks } = await import("@/lib/reviews");
+          if (!(await isAdmin())) redirect("/admin/login");
+          await saveReviewLinks({ wedding: String(formData.get("weddingReview") ?? ""), media: String(formData.get("mediaReview") ?? "") });
+          redirect("/admin/preferences?saved=1#reviews");
+        }}
+      >
+        <div>
+          <h2 className="font-medium">Google review links</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Delivery pages show a &quot;Leave a Google review&quot; button, and the After delivery email uses the same link. Weddings go to DS Wedding Films; business and real estate go to Spangler Media. In Google Business Profile, choose &quot;Ask for reviews&quot; and copy the link.
+          </p>
+        </div>
+        <label className="flex flex-col gap-1 text-sm">DS Wedding Films review link<input name="weddingReview" type="url" defaultValue={reviewLinks.wedding} placeholder="https://g.page/r/…/review" className="h-10 rounded-md border px-2" /></label>
+        <label className="flex flex-col gap-1 text-sm">Spangler Media review link<input name="mediaReview" type="url" defaultValue={reviewLinks.media} placeholder="https://g.page/r/…/review" className="h-10 rounded-md border px-2" /></label>
+        <button className="h-10 rounded-md bg-primary px-4 text-sm text-primary-foreground">Save review links</button>
       </form>
       <form
         id="referrals"

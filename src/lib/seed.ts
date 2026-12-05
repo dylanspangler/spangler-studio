@@ -573,6 +573,14 @@ async function seedSampleProjects(wedding: Record<string,string>, business: Reco
     ],
   );
 
+  // Preview only: example review links and one piece of booking feedback.
+  if (process.env.STUDIO_STATIC_PREVIEW === "1") await insert("INSERT INTO settings (key, value) VALUES ('review_links', ?)", [JSON.stringify({ wedding: "https://example.com/ds-wedding-films-review", media: "https://example.com/spangler-media-review" })]);
+  await insert(
+    `INSERT INTO client_feedback (id, invoice_id, contact_id, deal_id, rating, comment, created_at, updated_at)
+     VALUES ('fb_nora', 'inv_nora', 'c_nora', 'd_nora', 'good', '', ?, ?)`,
+    [created, created],
+  );
+
   // Realtor booking invoice waiting on the terms checkbox.
   await insert(
     `INSERT INTO invoices (id, contact_id, deal_id, title, amount_cents, status, token, due_at, kind, sent_at, created_at, ack_required)

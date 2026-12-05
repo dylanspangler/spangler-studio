@@ -1,10 +1,11 @@
 import { followUps } from "@/lib/follow-up-queue";
 import { FollowUpList } from "@/components/admin/follow-up-list";
 import Link from "next/link";
-import { ArrowUpRightIcon, BanknoteIcon, CalendarClockIcon, FileTextIcon, InboxIcon, PenLineIcon, TrendingUpIcon } from "lucide-react";
+import { ArrowUpRightIcon, BanknoteIcon, ThumbsDownIcon, ThumbsUpIcon, CalendarClockIcon, FileTextIcon, InboxIcon, PenLineIcon, TrendingUpIcon } from "lucide-react";
 import { all } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
-import { clientDate } from "@/lib/dates";
+import { clientDate, shortDate } from "@/lib/dates";
+import { feedbackCounts, recentFeedback } from "@/lib/feedback";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +104,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { label: "Collected this month", value: formatMoney(collectedMonth), href: "/admin/invoices", note: "Paid invoices", icon: BanknoteIcon },
     { label: "Booked this year", value: formatMoney(bookedYear), href: "/admin/contracts", note: "Signed or paid bookings", icon: TrendingUpIcon },
   ];
+  const feedback = await recentFeedback(4);
+  const feedbackTotals = await feedbackCounts();
   const initials = (title: string) => title.replace(/&/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join("") || "•";
   const card = "rounded-2xl border bg-card p-5 shadow-sm";
 
@@ -258,6 +261,31 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </ul>
         </section>
       </div>
+
+      {feedback.length ? (
+        <section className={card}>
+          <div className="studio-card-head">
+            <h2>Booking experience</h2>
+            <span className="flex gap-2 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--studio-success-soft)] px-2.5 py-1 text-[var(--studio-success)]"><ThumbsUpIcon className="size-3.5" aria-hidden /> {feedbackTotals.good} good</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--studio-error-soft)] px-2.5 py-1 text-[var(--studio-error)]"><ThumbsDownIcon className="size-3.5" aria-hidden /> {feedbackTotals.bad} not great</span>
+            </span>
+          </div>
+          <ul className="mt-3 flex flex-col gap-1">
+            {feedback.map((item) => (
+              <li key={item.contact_id + item.updated_at}>
+                <Link href={`/admin/contacts/${item.contact_id}`} className="flex items-start gap-3 rounded-xl px-2 py-2 hover:bg-accent">
+                  <span aria-hidden className="studio-avatar">{initials(item.name)}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{item.name} · {item.rating === "good" ? "Good" : "Not great"} <span className="font-normal text-muted-foreground">· {shortDate(item.updated_at)}</span></span>
+                    {item.comment ? <span className="block text-sm text-muted-foreground">&ldquo;{item.comment}&rdquo;</span> : null}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className={card}>
         <div className="studio-card-head">

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { InvoiceSummary, type InvoiceSummaryData } from "@/components/invoice-summary";
 import { PayPanel } from "@/components/pay-panel";
+import { ExperienceCheck } from "@/components/experience-check";
+import { existingFeedback, isDepositInvoice } from "@/lib/feedback";
 import { get } from "@/lib/db";
 import { confirmStripeSession } from "@/lib/flows";
 
@@ -21,7 +23,7 @@ export default async function PayPage({
   if (query.session_id && process.env.STRIPE_SECRET_KEY) {
     await confirmStripeSession(token, query.session_id).catch(() => null);
   }
-  const invoice = await get<InvoiceSummaryData & { pipeline_kind: string | null; ack_required: number; ack_at: string | null }>(
+  const invoice = await get<InvoiceSummaryData & { id: string; kind: string | null; pipeline_kind: string | null; ack_required: number; ack_at: string | null }>(
     `SELECT i.*, COALESCE(json_extract(ct.snapshot_json, '$.clientName'), trim(c.first_name || ' ' || c.last_name)) AS name,
        COALESCE(json_extract(ct.snapshot_json, '$.eventDate'), d.event_date) AS event_date,
        COALESCE(json_extract(ct.snapshot_json, '$.venue'), d.venue) AS venue, p.kind AS pipeline_kind
@@ -30,6 +32,8 @@ export default async function PayPage({
     [token],
   );
   if (!invoice) notFound();
+  const askExperience = invoice.status === "paid" && isDepositInvoice(invoice);
+  const feedback = askExperience ? await existingFeedback(invoice.id) : null;
   return (
     <div className="min-h-screen bg-[#f6f4f1] px-4 py-8 sm:py-14">
       <div className="mx-auto max-w-2xl space-y-4">
@@ -41,6 +45,7 @@ export default async function PayPage({
         termsRequired={Number(invoice.ack_required) === 1}
         acknowledgedAt={invoice.ack_at}
       />
+      {askExperience ? <ExperienceCheck token={token} initial={feedback} wedding={!invoice.pipeline_kind || invoice.pipeline_kind === "wedding"} preview={process.env.STUDIO_STATIC_PREVIEW === "1"} /> : null}
       </div>
     </div>
   );

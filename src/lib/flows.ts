@@ -1,4 +1,5 @@
 import { clientDate, clientDetails } from "./dates";
+import { reviewLinkFor } from "./reviews";
 import { randomBytes } from "node:crypto";
 import { agreementSnapshot, type AgreementSnapshot } from "./agreement-snapshot";
 import { filmUrl, mediaLinkFields, type DeliveryKind } from "./delivery";
@@ -260,7 +261,10 @@ export async function sendTemplate(
   if (!template) throw new Error(`Missing email template ${key}`);
   const vars = await templateVars(contact, deal, extra);
   const subject = mergeTemplate(template.subject, vars);
-  const body = `${mergeTemplate(template.body.replaceAll("50% deposit of {{deposit}}", "booking deposit of {{deposit}}"), vars)}${append}`;
+  // REVIEW_LINK in a template becomes the right Google review link: DS Wedding Films or Spangler Media.
+  const reviewUrl = template.body.includes("REVIEW_LINK") ? await reviewLinkFor(pipeline?.kind) : "";
+  const filled = reviewUrl ? template.body.replaceAll("REVIEW_LINK", reviewUrl) : template.body;
+  const body = `${mergeTemplate(filled.replaceAll("50% deposit of {{deposit}}", "booking deposit of {{deposit}}"), vars)}${append}`;
   const to = contact.email;
   let status: "dry_run" | "sent" | "failed" = "failed";
   let providerId: string | null = null;
@@ -618,8 +622,8 @@ async function runAutomationJob(job: { id: string; workflow: string; step: strin
     const kind = (await get<{ kind: string }>("SELECT kind FROM pipelines WHERE id = ?", [deal.pipeline_id]))?.kind;
     const template = (kind !== "wedding" ? await get<{ body: string }>("SELECT body FROM email_templates WHERE key = ?", [`${key}_media`]) : null)
       ?? await get<{ body: string }>("SELECT body FROM email_templates WHERE key = ?", [key]);
-    if (template?.body.includes("REVIEW_LINK")) {
-      return { status: "waiting", detail: "Waiting for your review link in the After delivery review template." };
+    if (template?.body.includes("REVIEW_LINK") && !(await reviewLinkFor(kind))) {
+      return { status: "waiting", detail: `Waiting for your ${kind === "wedding" ? "DS Wedding Films" : "Spangler Media"} Google review link in Preferences.` };
     }
     const sent = await sendTemplate(key, contact, deal);
     if (sent.status === "failed") return { status: "failed", detail: sent.error || "Email delivery failed." };

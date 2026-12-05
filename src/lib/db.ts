@@ -270,10 +270,20 @@ export async function ensureDb() {
       await db.execute(`INSERT OR IGNORE INTO workflows(key,name,description,trigger_label,steps,enabled) VALUES
       ('client_call_reminders','Consultation reminders','Email the couple before a booked call.','Within 24 hours of a call','["Send the call time and a private manage-booking link."]',0),
       ('client_payment_reminders','Payment reminders','Remind clients about open invoices.','Three days before due and once after due','["Link to the unpaid invoice.","Stop when paid."]',0),
-      ('after_delivery','After delivery','Two weeks after a client''s films are published, thank them and ask for a review. One year after a wedding, send an anniversary note. Add your review link to the After-delivery review template before turning this on.','Delivery page published','["Wait 14 days after the delivery page is published","Send the thank-you and review request","On the first wedding anniversary, send the anniversary note"]',0)`);
+      ('after_delivery','After delivery','Two weeks after a client''s films are published, thank them and ask for a review. One year after a wedding, send an anniversary note. Add your Google review links in Preferences before turning this on.','Delivery page published','["Wait 14 days after the delivery page is published","Send the thank-you and review request","On the first wedding anniversary, send the anniversary note"]',0)`);
       await db.execute(`CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
+      )`);
+      await db.execute(`CREATE TABLE IF NOT EXISTS client_feedback (
+        id TEXT PRIMARY KEY,
+        invoice_id TEXT NOT NULL UNIQUE,
+        contact_id TEXT NOT NULL,
+        deal_id TEXT,
+        rating TEXT NOT NULL,
+        comment TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
       )`);
       await db.execute(`CREATE TABLE IF NOT EXISTS catalog_items (
         id TEXT PRIMARY KEY,
