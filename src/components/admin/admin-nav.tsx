@@ -161,12 +161,9 @@ export function AdminNav() {
               </nav>
             </SheetContent>
           </Sheet>
-          <div className="min-w-0 flex-1 text-right">
-            <Link href="/admin" className="block truncate text-base font-bold leading-tight tracking-tight">
-              Spangler Studio
-            </Link>
-            <p className="truncate text-sm font-medium text-[var(--studio-muted)]">{pageLabel(pathname)}</p>
-          </div>
+          <Link href="/admin" className="min-w-0 flex-1 truncate text-right text-base font-bold leading-tight tracking-tight">
+            {pathname === "/admin" ? "Spangler Dashboard" : <>Spangler Studio <span className="font-medium text-[var(--studio-muted)]">· {pageLabel(pathname)}</span></>}
+          </Link>
         </div>
       </header>
     </>

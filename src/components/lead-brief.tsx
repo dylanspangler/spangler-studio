@@ -2,12 +2,15 @@
 import { useState, type FormEvent } from "react";
 import { intake, type Service } from "@/lib/intake";
 import { AnimatedCheck } from "./success-moment";
+import { BookedDate, DateStatusLine, useDateCheck } from "./wedding/date-check";
 
 export function LeadBrief({service, preview}: {service: Service; preview: boolean}) {
   const [lead,setLead]=useState("");
   const page = intake[service];
   const [status, setStatus] = useState<"ready"|"sending"|"done">("ready");
   const [error, setError] = useState("");
+  const { dateCheck, setDateCheck, checkDate, booked: dateBooked } = useDateCheck();
+  const booked = service === "wedding" && dateBooked;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status === "sending") return;
@@ -18,6 +21,7 @@ export function LeadBrief({service, preview}: {service: Service; preview: boolea
       const response = await fetch("/api/inquiries", {method:"POST", headers:{"Content-Type":"application/json"},
         body: JSON.stringify({...form,kind:page.kind,howFound:service+" landing page"})});
       const result = await response.json();
+      if (result.booked) { setDateCheck({ date: String(form.weddingDate), status: "booked", referrals: result.referrals }); setStatus("ready"); return; }
       if (!response.ok) throw Error(result.error || "Please try again.");
       setLead(result.bookingToken || "");
       setStatus("done");
@@ -34,10 +38,11 @@ export function LeadBrief({service, preview}: {service: Service; preview: boolea
       <label>Email<input required name="email" type="email" autoComplete="email"/></label>
       <label>Phone<input required name="phone" type="tel" autoComplete="tel" minLength={7}/></label>
       {service==="commercial" && <label>Company<input name="company" autoComplete="organization"/></label>}
-      <label>{page.date}<input required={service==="wedding"} name={service==="wedding"?"weddingDate":"shootDate"} type="date"/></label>
+      <label>{page.date}<input required={service==="wedding"} name={service==="wedding"?"weddingDate":"shootDate"} type="date" aria-describedby={service==="wedding"?"date-status":undefined} onChange={service==="wedding"?event=>checkDate(event.target.value):undefined}/>{service==="wedding" && <DateStatusLine check={dateCheck} />}</label>
+      {booked && dateCheck && <BookedDate check={dateCheck} />}
       <label>{page.location}<input required name="venue"/></label>
       <label>{page.detail}<textarea name="details" rows={3}/></label>
-      <button disabled={status==="sending"}>{status==="sending"?"Sending…":page.button}</button>
+      <button disabled={status==="sending"||booked}>{status==="sending"?"Sending…":booked?"That date is booked":page.button}</button>
       {error && <p role="alert">{error}</p>}
     </form>}</main>;
 }

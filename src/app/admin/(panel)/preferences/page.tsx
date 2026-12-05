@@ -1,5 +1,7 @@
 import { loadAvailability } from "@/lib/calendar";
 import { loadProfile } from "@/lib/profile";
+import { googleCalendarAuthorized } from "@/lib/calendar";
+import { loadReferrals } from "@/lib/wedding-dates";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +12,8 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
   const query = await searchParams;
   const profile = await loadProfile();
   const hours = await loadAvailability();
+  const referrals = await loadReferrals();
+  const calendarOn = googleCalendarAuthorized();
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <div>
@@ -91,6 +95,39 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
           <input name="confirmPassword" type="password" autoComplete="new-password" placeholder="Confirm new password" className="h-10 rounded-md border px-2" />
         </fieldset>
         <button className="h-10 rounded-md bg-primary px-4 text-sm text-primary-foreground">Save preferences</button>
+      </form>
+      <form
+        id="referrals"
+        className="flex flex-col gap-4 rounded-xl border bg-card p-4"
+        action={async (formData) => {
+          "use server";
+          const { redirect } = await import("next/navigation");
+          const { isAdmin } = await import("@/lib/auth");
+          const { saveReferrals } = await import("@/lib/wedding-dates");
+          if (!(await isAdmin())) redirect("/admin/login");
+          const text = (name: string) => String(formData.get(name) ?? "");
+          await saveReferrals([0, 1].map((index) => ({ name: text(`name${index}`), website: text(`website${index}`), discount: text(`discount${index}`) })));
+          redirect("/admin/preferences?saved=1#referrals");
+        }}
+      >
+        <div>
+          <h2 className="font-medium">Booked wedding dates</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            When a couple picks a date that is busy on your VMD calendar, or that already has a signed wedding, the inquiry form says you are booked and shows these two videographers instead. Couples only ever see &quot;open&quot; or &quot;booked&quot;, never your events.
+          </p>
+          <p className={`mt-2 text-sm ${calendarOn ? "text-[var(--studio-success)]" : "text-[var(--studio-warning)]"}`}>
+            {calendarOn ? "Google Calendar is connected. Busy events on VMD block a date; holds and notes set to Free do not." : "Google Calendar is not connected yet, so only weddings signed in the studio block a date."}
+          </p>
+        </div>
+        {[0, 1].map((index) => (
+          <fieldset key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
+            <legend className="px-1 text-sm font-medium">Referral {index + 1}</legend>
+            <label className="flex flex-col gap-1 text-sm">Videographer<input name={`name${index}`} defaultValue={referrals[index]?.name ?? ""} placeholder="Business name" className="h-10 rounded-md border px-2" /></label>
+            <label className="flex flex-col gap-1 text-sm">Website<input name={`website${index}`} defaultValue={referrals[index]?.website ?? ""} placeholder="theirsite.com" className="h-10 rounded-md border px-2" /></label>
+            <label className="flex flex-col gap-1 text-sm">Discount<input name={`discount${index}`} defaultValue={referrals[index]?.discount ?? ""} placeholder="10% or $250" className="h-10 rounded-md border px-2" /></label>
+          </fieldset>
+        ))}
+        <button className="h-10 rounded-md bg-primary px-4 text-sm text-primary-foreground">Save referrals</button>
       </form>
     </div>
   );

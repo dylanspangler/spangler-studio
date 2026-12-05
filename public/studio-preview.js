@@ -5,6 +5,14 @@
   const ok = () => Response.json({ok:true});
   window.fetch = async function(input, options) {
     const path = new URL(input instanceof Request ? input.url : input, location.origin).pathname;
+    if(path === "/api/wedding-date") {
+      // Demo only: every Saturday in June 2027 is booked so the referral panel can be seen.
+      const date = new URL(input instanceof Request ? input.url : input, location.origin).searchParams.get("date") || "";
+      const day = new Date(date + "T12:00:00Z");
+      if (date.startsWith("2027-06") && day.getUTCDay() === 6) return Response.json({status:"booked",referrals:[
+        {name:"Sample Films (example)",website:"",discount:"10%"},{name:"Example Wedding Co. (example)",website:"",discount:"$250"}]});
+      return Response.json({status:"available"});
+    }
     if ((options?.method || (input instanceof Request && input.method) || "GET").toUpperCase() === "GET") return baseFetch(input,options);
     const body = JSON.parse(options?.body || "{}");
     if(path === "/api/inquiries") {

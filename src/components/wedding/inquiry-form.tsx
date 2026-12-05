@@ -7,12 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { howFoundOptions } from "@/lib/content";
+import { BookedDate, DateStatusLine, useDateCheck, type Referral } from "@/components/wedding/date-check";
 
 export function InquiryForm({ preview }: { preview: boolean }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [howFound, setHowFound] = useState("");
+  const { dateCheck, setDateCheck, checkDate, booked } = useDateCheck();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,7 +38,11 @@ export function InquiryForm({ preview }: { preview: boolean }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = (await response.json()) as { error?: string; bookingToken?: string };
+      const data = (await response.json()) as { error?: string; bookingToken?: string; booked?: boolean; referrals?: Referral[] };
+      if (data.booked) {
+        setDateCheck({ date: payload.weddingDate, status: "booked", referrals: data.referrals });
+        return;
+      }
       if (!response.ok) throw new Error(data.error || "Could not send that.");
       const thankYou = data.bookingToken ? `/inquire/thanks?lead=${encodeURIComponent(data.bookingToken)}` : "/inquire/thanks/";
       if (preview) window.location.assign(thankYou);
@@ -65,7 +71,9 @@ export function InquiryForm({ preview }: { preview: boolean }) {
         </Field>
         <Field>
           <FieldLabel htmlFor="weddingDate">Wedding date</FieldLabel>
-          <Input id="weddingDate" name="weddingDate" type="date" required />
+          <Input id="weddingDate" name="weddingDate" type="date" required aria-describedby="date-status" onChange={(event) => checkDate(event.target.value)} />
+          <DateStatusLine check={dateCheck} />
+          {booked && dateCheck ? <BookedDate check={dateCheck} /> : null}
         </Field>
         <Field>
           <FieldLabel htmlFor="venue">Wedding location / venue</FieldLabel>
@@ -96,8 +104,8 @@ export function InquiryForm({ preview }: { preview: boolean }) {
         </Field>
       </FieldGroup>
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      <button type="submit" disabled={pending} className="bg-[#0c5270] px-4 py-3 text-sm text-white disabled:opacity-60">
-        {pending ? "Sending…" : "Submit"}
+      <button type="submit" disabled={pending || booked} className="bg-[#0c5270] px-4 py-3 text-sm text-white disabled:opacity-60">
+        {pending ? "Sending…" : booked ? "That date is booked" : "Submit"}
       </button>
     </form>
   );
