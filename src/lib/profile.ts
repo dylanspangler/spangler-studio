@@ -1,5 +1,3 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
 import { get, run } from "./db";
 import { loadAvailability, type AvailabilitySettings } from "./calendar";
 import { hashPassword, passwordMatches } from "./auth";
@@ -32,6 +30,26 @@ export async function loadProfile(): Promise<BusinessProfile> {
   }
 }
 
+/** Image type from the file's first bytes, not from what the browser claims. */
+export function logoType(bytes: Buffer) {
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  return null;
+}
+
+export async function loadLogo() {
+  const row = await get<{ value: string }>("SELECT value FROM settings WHERE key = 'brand_logo'");
+  if (!row) return null;
+  try {
+    const parsed = JSON.parse(row.value) as { type: string; data: string };
+    const bytes = Buffer.from(parsed.data, "base64");
+    return logoType(bytes) ? { type: logoType(bytes)!, bytes } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function emailSignature() {
   const profile = await loadProfile();
   return profile.emailSignature.trim();
@@ -50,12 +68,14 @@ export async function saveProfile(form: FormData) {
   };
   const logo = form.get("logo");
   if (logo instanceof File && logo.size > 0) {
-    if (logo.size > 2_000_000) throw new Error("Logo must be under 2 MB.");
-    const ext = logo.type === "image/png" ? "png" : logo.type === "image/webp" ? "webp" : "jpg";
-    const dir = path.join(process.cwd(), "public", "brand");
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, `logo.${ext}`), Buffer.from(await logo.arrayBuffer()));
-    profile.logoUrl = `/brand/logo.${ext}?v=${Date.now()}`;
+    // Kept in the database: online hosts don't keep files written to their disk.
+    if (logo.size > 1_000_000) throw new Error("Logo must be under 1 MB.");
+    const bytes = Buffer.from(await logo.arrayBuffer());
+    const type = logoType(bytes);
+    if (!type) throw new Error("Logo must be a PNG, JPG or WebP image.");
+    await run("INSERT INTO settings (key, value) VALUES ('brand_logo', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      [JSON.stringify({ type, data: bytes.toString("base64") })]);
+    profile.logoUrl = `/api/brand-logo?v=${Date.now()}`;
   }
   await run(
     "INSERT INTO settings (key, value) VALUES ('profile', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",

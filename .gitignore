@@ -18,3 +18,9 @@ next-env.d.ts
 *.log
 .DS_Store
 review/
+
+# Cloudflare build output
+.open-next/
+.wrangler/
+.dev.vars
+.wrangler.test.jsonc

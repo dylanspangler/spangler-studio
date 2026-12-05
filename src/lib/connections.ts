@@ -1,6 +1,6 @@
 // Keys for outside services (Stripe, Resend), saved from the Connections page.
 // Values are encrypted with AES-256-GCM before they reach the database. The encryption key is derived
-// from SESSION_SECRET, which lives only in Vercel, so a copy of the database alone cannot reveal them.
+// from SESSION_SECRET, which lives only in the host settings (Cloudflare), so a copy of the database alone cannot reveal them.
 // A value set in the server environment always wins over a saved one.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { get, run } from "./db";
@@ -21,7 +21,7 @@ const cache = new Map<ConnectionName, { value: string; until: number }>();
 
 function encryptionKey() {
   const secret = process.env.SESSION_SECRET?.trim();
-  if (!secret && process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET must be set in Vercel before keys can be saved.");
+  if (!secret && process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET must be set in Cloudflare before keys can be saved.");
   return Buffer.from(hkdfSync("sha256", secret || DEV_SECRET, "spangler-studio", "connections-v1", 32));
 }
 

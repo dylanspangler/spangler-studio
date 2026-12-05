@@ -11,9 +11,14 @@ export function databaseUrl() {
   return `file:${file}`;
 }
 
+/** True when running on Cloudflare Workers, where there is no local disk for a database file. */
+export function onCloudflare() {
+  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+}
+
 export function databaseSetupError() {
-  if (process.env.VERCEL && !process.env.DATABASE_URL) {
-    return "This deployment needs DATABASE_URL (a free Turso libsql database). The local SQLite file does not persist on Vercel.";
+  if ((process.env.VERCEL || onCloudflare()) && !process.env.DATABASE_URL) {
+    return "This deployment needs DATABASE_URL (a free Turso libsql database) in the Cloudflare settings. A local database file can't be kept online.";
   }
   return null;
 }
@@ -341,7 +346,7 @@ export async function ensureDb() {
       if (existing === 0) {
         const { seedStudio } = await import("./seed");
         await seedStudio(process.env.STUDIO_STATIC_PREVIEW === "1" ||
-          (process.env.NODE_ENV !== "production" && !process.env.VERCEL && databaseUrl().startsWith("file:")));
+          (process.env.NODE_ENV !== "production" && !process.env.VERCEL && !onCloudflare() && databaseUrl().startsWith("file:")));
       }
       const { backfillStudio } = await import("./backfill");
       await backfillStudio();

@@ -15,7 +15,7 @@ function requestHost(request: NextRequest) {
 }
 
 function isStudioHost(host: string) {
-  if (host === "studio.dsweddingfilm.com" || host.endsWith(".vercel.app")) return true;
+  if (host === "studio.spanglermediaco.com" || host === "studio.dsweddingfilm.com" || host.endsWith(".vercel.app") || host.endsWith(".workers.dev")) return true;
   const appUrl = process.env.APP_URL;
   if (!appUrl) return false;
   try {

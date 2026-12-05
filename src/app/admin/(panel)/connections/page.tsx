@@ -17,9 +17,9 @@ function Status({ on, warn, children }: { on: boolean; warn?: boolean; children:
 }
 
 function stateText(state: ConnectionState) {
-  if (state.source === "environment") return `Set in Vercel (${state.hint}). Change it there.`;
+  if (state.source === "environment") return `Set in Cloudflare (${state.hint}). Change it there.`;
   if (state.source === "saved") return `Saved and encrypted (${state.hint}).`;
-  if (state.source === "unreadable") return "A saved key can't be read anymore (the Vercel secret changed). Paste it again.";
+  if (state.source === "unreadable") return "A saved key can't be read anymore (the SESSION_SECRET in Cloudflare changed). Paste it again.";
   return "Not set yet.";
 }
 
@@ -28,7 +28,7 @@ function KeyField({ name, label, state, placeholder, help }: { name: ConnectionN
   return (
     <div className="flex flex-col gap-1.5">
       <label className="flex flex-col gap-1 text-sm font-medium">{label}
-        <input name={name} type="password" autoComplete="off" spellCheck={false} disabled={locked} placeholder={locked ? "Set in Vercel" : state.source === "saved" ? "Leave blank to keep the saved key" : placeholder} className={input} />
+        <input name={name} type="password" autoComplete="off" spellCheck={false} disabled={locked} placeholder={locked ? "Set in Cloudflare" : state.source === "saved" ? "Leave blank to keep the saved key" : placeholder} className={input} />
       </label>
       <p className="text-xs text-muted-foreground">{stateText(state)} {help}</p>
       {state.source === "saved" ? <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name={`${name}__remove`} className="size-3.5" />Remove this key</label> : null}
@@ -103,7 +103,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
         </div>
         <KeyField name="STRIPE_SECRET_KEY" label="Secret key" state={stripe} placeholder="sk_test_… or sk_live_…" help={<>In Stripe: Developers → API keys.</>} />
         <KeyField name="STRIPE_WEBHOOK_SECRET" label="Webhook signing secret" state={webhook} placeholder="whsec_…" help={<>In Stripe: Developers → Webhooks → Add endpoint <code className="break-all rounded bg-muted px-1">{webhookUrl}</code> with the events <code>checkout.session.completed</code> and <code>checkout.session.async_payment_succeeded</code>, then copy its signing secret.</>} />
-        {process.env.STRIPE_ALLOW_LIVE ? <p className="text-xs text-muted-foreground">Real charges are controlled in Vercel.</p> : (
+        {process.env.STRIPE_ALLOW_LIVE ? <p className="text-xs text-muted-foreground">Real charges are controlled in Cloudflare settings.</p> : (
           <fieldset className="flex flex-col gap-2 rounded-lg border p-3">
             <legend className="px-1 text-sm font-medium">Real charges</legend>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="allowLive" defaultChecked={liveOn} className="size-4" />Allow a live key to charge real cards</label>
@@ -153,7 +153,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           <input name="EMAIL_FROM_WEDDING" defaultValue={weddingFrom.source === "saved" ? weddingFrom.hint : ""} disabled={weddingFrom.source === "environment"} placeholder="DS Wedding Films <weddings@spanglermediaco.com>" className="h-10 rounded-md border px-2 text-sm" />
         </label>
         <p className="-mt-2 text-xs text-muted-foreground">Couples get emails from this address; real estate and business clients get the one above. Leave it blank to send everything from the main address. Replies to an alias like weddings@ still land in your main inbox.</p>
-        <p className="text-xs text-muted-foreground">{from.source === "environment" ? `Set in Vercel: ${from.hint}` : "Client replies go to this address."} Resend only sends from a domain you&apos;ve verified there (Resend → Domains → add your domain, then add the DNS records it lists in Google Workspace&apos;s domain settings).</p>
+        <p className="text-xs text-muted-foreground">{from.source === "environment" ? `Set in Cloudflare: ${from.hint}` : "Client replies go to this address."} Resend only sends from a domain you&apos;ve verified there (Resend → Domains → add your domain, then add the DNS records it lists in Google Workspace&apos;s domain settings).</p>
         <KeyField name="RESEND_API_KEY" label="Resend API key" state={resend} placeholder="re_…" help={<>In Resend: API Keys → Create. Saving checks the key and whether your domain is verified.</>} />
         <button className={button}>Save email</button>
       </form>
@@ -174,7 +174,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
       <section className={card} aria-labelledby="vercel-title">
         <div className="flex items-start gap-3">
           <Lock size={18} aria-hidden className="mt-0.5 text-muted-foreground" />
-          <div><h2 id="vercel-title" className="text-[15px] font-semibold">Kept in Vercel only</h2><p className="text-sm text-muted-foreground">These unlock everything else, so they can&apos;t be changed from inside the studio. If they could, a broken database would lock you out of the page that fixes it.</p></div>
+          <div><h2 id="vercel-title" className="text-[15px] font-semibold">Kept in Cloudflare settings only</h2><p className="text-sm text-muted-foreground">These unlock everything else, so they can&apos;t be changed from inside the studio. If they could, a broken database would lock you out of the page that fixes it.</p></div>
         </div>
         <ul className="grid gap-2 text-sm sm:grid-cols-2">
           <li className="flex flex-col gap-1 rounded-lg border p-3">Database (Turso)<Status on={databaseOn} warn={!databaseOn}>{databaseOn ? "Connected" : "Using a local file"}</Status></li>

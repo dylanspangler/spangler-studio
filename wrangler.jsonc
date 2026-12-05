@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spangler-studio",
+  // custom-worker.ts serves the app and runs automations on the schedule below.
+  "main": "custom-worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Every hour: follow-ups, payment and call reminders go out close to on time.
+  "triggers": { "crons": ["7 * * * *"] },
+  "observability": { "enabled": true }
+}

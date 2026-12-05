@@ -76,17 +76,33 @@ npm run import:contacts -- imports/contacts.csv
 
 `npm run seed` only creates demo data when the database is empty. `SEED_RESET=1 npm run seed` wipes the database and refuses if any contact email is not `@example.com`, so a real import cannot be deleted by accident.
 
-## Deploy
+## Deploy (Cloudflare Workers)
 
-The marketing pages are static. The CRM needs a persistent database.
+The app runs on Cloudflare Workers through the OpenNext adapter. The CRM needs a Turso database, because Workers have no disk.
 
-1. Create a free [Turso](https://turso.tech) database and set `DATABASE_URL` plus `DATABASE_AUTH_TOKEN`.
-2. Set `ADMIN_PASSWORD`, `SESSION_SECRET`, and `APP_URL`.
-3. Deploy to Vercel. `vercel.json` calls the automation route every day at 13:00 UTC. Set `CRON_SECRET` to the same value Vercel sends as `Authorization: Bearer`.
-4. Leave `RESEND_API_KEY` empty until the templates in Admin → Templates are the ones you want couples to receive.
-5. Add a Stripe test key when you want card checkout. The pay page stays in local test mode until then.
+1. Create a free [Turso](https://turso.tech) database. Note its `libsql://` URL and create a read-write token.
+2. Sign in to Cloudflare once: `npx wrangler login`.
+3. Add the server settings as secrets (each command asks for the value, so it never lands in your shell history or in git):
+   ```
+   npx wrangler secret put DATABASE_URL
+   npx wrangler secret put DATABASE_AUTH_TOKEN
+   npx wrangler secret put ADMIN_EMAIL
+   npx wrangler secret put ADMIN_PASSWORD
+   npx wrangler secret put SESSION_SECRET
+   npx wrangler secret put CRON_SECRET
+   npx wrangler secret put APP_URL
+   ```
+4. Deploy: `npm run cf:deploy`. The first deploy gives a `*.workers.dev` address; set `APP_URL` to it (or to the custom domain once it's attached).
+5. The hourly automation run is a Cloudflare Cron Trigger (`wrangler.jsonc`), handled in `custom-worker.ts`. It calls `/api/cron/automations` with `CRON_SECRET`.
+6. Stripe and Resend keys go on Admin → Connections, where they're encrypted with a key derived from `SESSION_SECRET`. Changing `SESSION_SECRET` later means pasting them again.
 
-A local SQLite file does not persist on Vercel. The admin will say so if `DATABASE_URL` is missing there.
+Test the Cloudflare build locally:
+```
+node scripts/local-libsql-server.mjs /tmp/studio.db 8081   # a stand-in database server for local tests only
+npx opennextjs-cloudflare build
+npx wrangler dev --config .wrangler.test.jsonc --port 4399 --ip 127.0.0.1 --test-scheduled
+```
+`.wrangler.test.jsonc` is a git-ignored copy of `wrangler.jsonc` without `global_fetch_strictly_public` (which would block the local database), and `.dev.vars` holds the local test settings (`DATABASE_URL=http://127.0.0.1:8081` and so on). The browser journeys in `scripts/e2e-*.cjs` run against it unchanged.
 
 ## Pipelines
 
