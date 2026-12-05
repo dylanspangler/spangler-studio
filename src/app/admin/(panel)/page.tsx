@@ -1,6 +1,7 @@
 import { followUps } from "@/lib/follow-up-queue";
 import { FollowUpList } from "@/components/admin/follow-up-list";
 import Link from "next/link";
+import { ArrowUpRightIcon, BanknoteIcon, CalendarClockIcon, FileTextIcon, InboxIcon, PenLineIcon, TrendingUpIcon } from "lucide-react";
 import { all } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { clientDate } from "@/lib/dates";
@@ -95,167 +96,192 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const maxMonth = Math.max(...months.map((month) => month.cents), 1);
 
   const stats = [
-    { label: "Open inquiries", value: String(inquiries.length), href: "/admin/opportunities", note: "New, all pipelines" },
-    { label: "Estimates out", value: String(estimates.length), href: "/admin/estimates", note: "Waiting on a yes" },
-    { label: "Consults ahead", value: String(consults.length), href: "/admin/calendar", note: "On the calendar" },
-    { label: "Booked this month", value: formatMoney(bookedMonth), href: "/admin/contracts", note: "Signed or paid bookings" },
-    { label: "Collected this month", value: formatMoney(collectedMonth), href: "/admin/invoices", note: "Paid invoices" },
-    { label: "Booked this year", value: formatMoney(bookedYear), href: "/admin/contracts", note: "Signed or paid bookings" },
+    { label: "Open inquiries", value: String(inquiries.length), href: "/admin/opportunities", note: "New, all pipelines", icon: InboxIcon },
+    { label: "Estimates out", value: String(estimates.length), href: "/admin/estimates", note: "Waiting on a yes", icon: FileTextIcon },
+    { label: "Consults ahead", value: String(consults.length), href: "/admin/calendar", note: "On the calendar", icon: CalendarClockIcon },
+    { label: "Booked this month", value: formatMoney(bookedMonth), href: "/admin/contracts", note: "Signed or paid bookings", icon: PenLineIcon },
+    { label: "Collected this month", value: formatMoney(collectedMonth), href: "/admin/invoices", note: "Paid invoices", icon: BanknoteIcon },
+    { label: "Booked this year", value: formatMoney(bookedYear), href: "/admin/contracts", note: "Signed or paid bookings", icon: TrendingUpIcon },
   ];
+  const initials = (title: string) => title.replace(/&/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join("") || "•";
+  const card = "rounded-2xl border bg-card p-5 shadow-sm";
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div>
         <h1 className="font-heading text-3xl">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Follow-ups, upcoming calls, and your pipelines. Times are Eastern.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Follow-ups, upcoming calls, and your pipelines. Times are Eastern.</p>
       </div>
 
-      <div className="grid items-start gap-3 lg:grid-cols-[1.4fr_0.8fr]">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {stats.map((stat) => (
+          <Link key={stat.label} href={stat.href} className={`${card} flex items-start gap-4 hover:border-primary`}>
+            <span aria-hidden className="studio-icon-tile"><stat.icon className="size-5" strokeWidth={1.75} /></span>
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold tracking-wide text-muted-foreground uppercase">{stat.label}</span>
+              <span className="studio-number mt-1 block text-2xl sm:text-[1.75rem]">{stat.value}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{stat.note}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[1.4fr_0.8fr]">
         <FollowUpList preview={process.env.STUDIO_STATIC_PREVIEW === "1"} rows={queue} now={now.toISOString()} />
-        <section className="rounded-2xl border bg-card p-4 shadow-sm">
-          <h2 className="font-medium">Coming up</h2>
-          <ul className="mt-3 flex flex-col gap-2 text-sm">
+        <section className={card}>
+          <div className="studio-card-head">
+            <h2>Coming up</h2>
+            <Link href="/admin/calendar" className="studio-chip-link">Calendar</Link>
+          </div>
+          <ul className="mt-3 flex flex-col gap-1 text-sm">
             {consults.map((item) => (
               <li key={item.id}>
-                <Link className="font-medium hover:underline" href={`/admin/contacts/${item.contact_id}`}>{item.title}</Link>
-                <span className="text-muted-foreground"> · {nyKey(item.starts_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                <Link className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-accent" href={`/admin/contacts/${item.contact_id}`}>
+                  <span aria-hidden className="studio-avatar">{initials(item.title)}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{item.title}</span>
+                    <span className="block text-xs text-muted-foreground">{nyKey(item.starts_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                  </span>
+                </Link>
               </li>
             ))}
-            {consults.length === 0 ? <li className="text-muted-foreground">No consults ahead.</li> : null}
+            {consults.length === 0 ? <li className="px-2 py-2 text-muted-foreground">No consults ahead.</li> : null}
           </ul>
-          <Link href="/admin/calendar" className="mt-3 inline-block text-sm text-primary underline">Calendar</Link>
         </section>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[1.4fr_0.8fr]">
-        <section className="rounded-2xl border bg-card p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-medium">Pipeline</h2>
-            <Link href={`/admin/opportunities?pipeline=${tab.kind}`} className="text-sm text-primary underline">Open board</Link>
+      <div className="grid gap-5 lg:grid-cols-[1.4fr_0.8fr]">
+        <section className={card}>
+          <div className="studio-card-head">
+            <h2>Pipeline</h2>
+            <Link href={`/admin/opportunities?pipeline=${tab.kind}`} className="studio-chip-link">Open board <ArrowUpRightIcon className="size-3.5" aria-hidden /></Link>
           </div>
-          <nav aria-label="Pipeline" className="mt-3 flex flex-wrap gap-1.5">
+          <nav aria-label="Pipeline" className="mt-4 inline-flex flex-wrap gap-1 rounded-full bg-muted p-1">
             {pipelineTabs.map(item => (
               <Link key={item.kind} href={`/admin?pipeline=${item.kind}`} aria-current={item.kind === tab.kind ? "page" : undefined}
-                className={`rounded-full border px-3 py-1 text-xs font-medium ${item.kind === tab.kind ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:border-primary"}`}>
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${item.kind === tab.kind ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-background hover:text-primary"}`}>
                 {item.label}
               </Link>
             ))}
           </nav>
-          <div className="mt-4 flex flex-col gap-2">
-            {weddingStages.map((stage, index) => {
+          <div className="mt-5 flex flex-col gap-3">
+            {weddingStages.map((stage) => {
               const count = Number(stage.count);
               const pct = weddingTotal ? Math.round((count / weddingTotal) * 100) : 0;
-              const width = Math.max(pct, count ? 8 : 0);
+              const width = Math.max(pct, count ? 6 : 0);
               return (
-                <Link key={stage.name} href={`/admin/opportunities?pipeline=${tab.kind}`} className="block text-sm">
+                <Link key={stage.name} href={`/admin/opportunities?pipeline=${tab.kind}`} className="block rounded-lg text-sm">
                   <span className="flex items-baseline justify-between gap-3">
-                    <span>{stage.name}</span>
-                    <span className="font-medium text-primary">{pct}% · {count}</span>
+                    <span className="font-medium">{stage.name}</span>
+                    <span className="text-xs font-semibold text-muted-foreground tabular-nums"><span className="text-primary">{count}</span> · {pct}%</span>
                   </span>
-                  <span className="mt-1 block h-3 overflow-hidden rounded-full bg-muted">
-                    <span className="block h-full rounded-full bg-primary" style={{ width: `${width}%`, opacity: Math.max(0.45, 1 - index * 0.05) }} />
+                  <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-accent">
+                    <span className="block h-full rounded-full bg-primary" style={{ width: `${width}%` }} />
                   </span>
                 </Link>
               );
             })}
           </div>
         </section>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
-          <Link href={`/admin/opportunities?pipeline=${tab.kind}`} className="rounded-2xl border bg-card p-4 shadow-sm hover:border-primary">
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">Total</p>
-            <p className="mt-1 font-heading text-3xl text-primary">{weddingTotal}</p>
+        <div className="grid grid-cols-1 content-start gap-4 sm:grid-cols-3 lg:grid-cols-1">
+          <Link href={`/admin/opportunities?pipeline=${tab.kind}`} className={`${card} hover:border-primary`}>
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Total</p>
+            <p className="studio-number mt-1 text-3xl">{weddingTotal}</p>
             <p className="text-xs text-muted-foreground">{tab.noun}</p>
           </Link>
-          <Link href="/admin/contracts" className="rounded-2xl border bg-card p-4 shadow-sm hover:border-primary">
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">Closed</p>
-            <p className="mt-1 font-heading text-3xl text-primary">{closedPct}%</p>
+          <Link href="/admin/contracts" className={`${card} hover:border-primary`}>
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Closed</p>
+            <p className="studio-number mt-1 text-3xl">{closedPct}%</p>
             <p className="text-xs text-muted-foreground">{closed} booked or delivered</p>
           </Link>
-          <Link href="/admin/contacts?sort=added" className="rounded-2xl border bg-card p-4 shadow-sm hover:border-primary">
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">New</p>
-            <p className="mt-1 font-heading text-3xl text-primary">{newCount}</p>
+          <Link href="/admin/contacts?sort=added" className={`${card} hover:border-primary`}>
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">New</p>
+            <p className="studio-number mt-1 text-3xl">{newCount}</p>
             <p className="text-xs text-muted-foreground">Still new or nurturing</p>
           </Link>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {stats.map((stat) => (
-          <Link key={stat.label} href={stat.href} className="rounded-2xl border bg-card p-4 shadow-sm hover:border-primary">
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">{stat.label}</p>
-            <p className="mt-2 font-heading text-2xl text-primary sm:text-3xl">{stat.value}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{stat.note}</p>
-          </Link>
-        ))}
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        <section className="rounded-2xl border bg-card p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="font-medium">Recent deals</h2>
-            <Link href="/admin/opportunities" className="text-sm text-primary underline">View all</Link>
+      <div className="grid gap-5 lg:grid-cols-[1.4fr_0.8fr]">
+        <section className={card}>
+          <div className="studio-card-head">
+            <h2>Recent deals</h2>
+            <Link href="/admin/opportunities" className="studio-chip-link">View all</Link>
           </div>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
+              <thead className="text-left">
                 <tr>
-                  <th className="py-2 font-medium">Deal</th>
-                  <th className="py-2 font-medium">Stage</th>
-                  <th className="py-2 text-right font-medium">Value</th>
+                  <th className="py-2">Deal</th>
+                  <th className="py-2">Stage</th>
+                  <th className="py-2 text-right">Value</th>
                 </tr>
               </thead>
               <tbody>
                 {deals.map((deal) => (
                   <tr key={deal.id} className="border-t">
-                    <td className="py-2">
-                      <Link className="font-medium hover:underline" href={`/admin/contacts/${deal.contact_id}`}>{deal.title}</Link>
-                      <div className="text-xs text-muted-foreground">{clientDate(deal.event_date)}</div>
+                    <td className="py-2 pr-3">
+                      <span className="flex items-center gap-3">
+                        <span aria-hidden className="studio-avatar max-sm:!hidden">{initials(deal.title)}</span>
+                        <span className="min-w-0">
+                          <Link className="font-medium hover:underline" href={`/admin/contacts/${deal.contact_id}`}>{deal.title}</Link>
+                          <span className="block text-xs text-muted-foreground">{clientDate(deal.event_date)}</span>
+                        </span>
+                      </span>
                     </td>
-                    <td className="py-2">{deal.stage}</td>
-                    <td className="py-2 text-right">{formatMoney(deal.value_cents)}</td>
+                    <td className="py-2 pr-3"><span className="inline-flex rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-foreground">{deal.stage}</span></td>
+                    <td className="py-2 text-right font-semibold tabular-nums">{formatMoney(deal.value_cents)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </section>
-        <section className="rounded-2xl border bg-card p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="font-medium">Inbox</h2>
-            <Link href="/admin/conversations" className="text-sm text-primary underline">Open</Link>
+        <section className={card}>
+          <div className="studio-card-head">
+            <h2>Inbox</h2>
+            <Link href="/admin/conversations" className="studio-chip-link">Open</Link>
           </div>
-          <ul className="mt-3 flex flex-col gap-2">
+          <ul className="mt-3 flex flex-col gap-1">
             {inbox.map((message) => (
               <li key={message.id}>
-                <Link href={`/admin/conversations?c=${message.contact_id}`} className="block rounded-xl bg-muted/50 px-3 py-2 hover:bg-muted">
-                  <p className="text-sm font-medium">{message.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{message.direction === "inbound" ? "From them" : "From you"} · {message.subject}</p>
+                <Link href={`/admin/conversations?c=${message.contact_id}`} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-accent">
+                  <span aria-hidden className="studio-avatar">{initials(message.name)}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{message.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{message.direction === "inbound" ? "From them" : "From you"} · {message.subject}</span>
+                  </span>
                 </Link>
               </li>
             ))}
-            {inbox.length === 0 ? <li className="text-sm text-muted-foreground">No messages yet.</li> : null}
+            {inbox.length === 0 ? <li className="px-2 py-2 text-sm text-muted-foreground">No messages yet.</li> : null}
           </ul>
         </section>
       </div>
 
-      <div className="grid gap-3">
-        <section className="rounded-2xl border bg-card p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="font-medium">Signed value, last 6 months</h2>
-            <Link href="/admin/contracts" className="text-sm text-primary underline">Contracts</Link>
+      <section className={card}>
+        <div className="studio-card-head">
+          <h2>Signed value, last 6 months</h2>
+          <Link href="/admin/contracts" className="studio-chip-link">Contracts</Link>
+        </div>
+        <div className="relative mt-5 h-44">
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-5 bottom-5 flex flex-col justify-between">
+            {[0, 1, 2, 3].map((line) => <span key={line} className="block border-t border-dashed border-border" />)}
           </div>
-          <div className="mt-4 flex h-36 items-end gap-2">
-            {months.map((month) => (
-              <Link key={month.key} href="/admin/contracts" className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-[10px] text-muted-foreground">{month.cents ? formatMoney(month.cents) : ""}</span>
-                <span className="w-full rounded-t bg-primary" style={{ height: `${Math.max(4, (month.cents / maxMonth) * 100)}%` }} />
-                <span className="text-[10px] text-muted-foreground">{month.label}</span>
-              </Link>
-            ))}
+          <div className="relative flex h-full items-end gap-2 sm:gap-4">
+            {months.map((month, index) => {
+              const latest = index === months.length - 1;
+              return (
+                <Link key={month.key} href="/admin/contracts" className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                  <span className="text-[11px] font-medium text-muted-foreground tabular-nums">{month.cents ? formatMoney(month.cents) : ""}</span>
+                  <span className="flex min-h-0 w-full flex-1 items-end justify-center"><span className={`block w-full max-w-14 rounded-t-lg rounded-b-sm ${latest ? "bg-primary" : "bg-[#d5e3ea]"}`} style={{ height: `${Math.max(4, (month.cents / maxMonth) * 100)}%` }} /></span>
+                  <span className={`text-[11px] ${latest ? "font-semibold text-primary" : "text-muted-foreground"}`}>{month.label}</span>
+                </Link>
+              );
+            })}
           </div>
-        </section>
-
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

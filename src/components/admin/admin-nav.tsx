@@ -16,16 +16,12 @@ import {
   WorkflowIcon,
   ClapperboardIcon,
   KanbanIcon,
+  MenuIcon,
+  SearchIcon,
 } from "lucide-react";
 import { LogoutButton } from "@/components/admin/logout-button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { useState } from "react";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 const primary = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboardIcon },
@@ -50,12 +46,6 @@ const toolRest = [
 
 const templateLink = { href: "/admin/automations/templates", label: "Templates", icon: LayoutTemplateIcon };
 
-const gearItems = [
-  ...toolTop.map(({ href, label }) => ({ href, label })),
-  { href: "/admin/delivery", label: "Deliveries" },
-  { href: "/admin/automations", label: "Automations" },
-];
-
 function active(pathname: string, href: string) {
   if (href === "/admin") return pathname === "/admin";
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -74,117 +64,108 @@ function pageLabel(pathname: string) {
   return "Studio";
 }
 
-function ToolsMenu() {
-  const top = gearItems.filter((item) => item.href !== "/admin/delivery" && item.href !== "/admin/automations");
-  return (
-    <>
-      {top.map((item) => (
-        <DropdownMenuItem key={item.href} asChild>
-          <Link href={item.href}>{item.label}</Link>
-        </DropdownMenuItem>
-      ))}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem asChild>
-        <Link href="/admin/delivery">Deliveries</Link>
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem asChild>
-        <Link href="/admin/automations">Automations</Link>
-      </DropdownMenuItem>
-      <DropdownMenuItem asChild>
-        <Link href={templateLink.href}>Templates</Link>
-      </DropdownMenuItem>
-      <DropdownMenuItem asChild>
-        <Link href="/admin/preferences">Preferences</Link>
-      </DropdownMenuItem>
-      <div className="p-1">
-        <LogoutButton className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent" />
-      </div>
-    </>
-  );
-}
-
 function SideLink({
   href,
   label,
   icon: Icon,
   pathname,
+  onNavigate,
 }: {
   href: string;
   label: string;
   icon: typeof LayoutDashboardIcon;
   pathname: string;
+  onNavigate?: () => void;
 }) {
   const on = active(pathname, href) && (href !== "/admin/automations" || !active(pathname, templateLink.href));
   return (
-    <Link
-      href={href}
-      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${on ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-    >
-      <Icon className="size-4 shrink-0" />
+    <Link href={href} onClick={onNavigate} aria-current={on ? "page" : undefined} className="studio-nav-link">
+      <Icon className="size-[18px] shrink-0" strokeWidth={1.75} />
       {label}
     </Link>
   );
 }
 
+function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const link = (item: (typeof primary)[number]) => <SideLink key={item.href} {...item} pathname={pathname} onNavigate={onNavigate} />;
+  return (
+    <>
+      <p className="studio-nav-label">Clients</p>
+      {primary.map(link)}
+      <p className="studio-nav-label">Sales</p>
+      {toolTop.map(link)}
+      <p className="studio-nav-label">Delivery</p>
+      {link(toolRest[0])}
+      <p className="studio-nav-label">Settings</p>
+      {link(toolRest[1])}
+      {link(templateLink)}
+      {link(toolRest[2])}
+    </>
+  );
+}
+
+// Searches contacts by name, email or phone, the same search the Contacts page runs.
+export function StudioSearch({ id }: { id: string }) {
+  return (
+    <form action="/admin/contacts" method="get" role="search" className="studio-search">
+      <SearchIcon className="size-4 shrink-0 text-[var(--studio-muted)]" strokeWidth={1.75} aria-hidden />
+      <label htmlFor={id} className="sr-only">Search contacts</label>
+      <input id={id} name="q" type="search" placeholder="Search contacts…" autoComplete="off" />
+    </form>
+  );
+}
+
+export function StudioTopbar() {
+  const pathname = usePathname();
+  return (
+    <div className="studio-topbar sticky top-0 z-20 hidden h-[var(--studio-topbar-h)] items-center justify-between gap-4 border-b border-[var(--studio-border)] px-6 md:flex">
+      <StudioSearch id="studio-search-top" />
+      <p className="truncate text-sm font-medium text-[var(--studio-muted)]">{pageLabel(pathname)}</p>
+    </div>
+  );
+}
+
 export function AdminNav() {
   const pathname = usePathname();
-  const toolsActive = gearItems.some((item) => active(pathname, item.href)) || active(pathname, "/admin/preferences");
+  const [open, setOpen] = useState(false);
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-background md:flex">
-        <Link href="/admin" className="px-4 py-5 font-heading text-xl">
+      <aside className="sticky top-0 hidden h-screen w-[var(--studio-sidebar-w)] shrink-0 flex-col border-r border-[var(--studio-border)] bg-white md:flex">
+        <Link href="/admin" className="flex h-[var(--studio-topbar-h)] items-center gap-2.5 px-5 text-[1.05rem] font-bold tracking-tight">
+          <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-lg bg-[var(--studio-primary)] text-white"><ClapperboardIcon className="size-4" strokeWidth={2} /></span>
           Spangler Studio
         </Link>
-        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3">
-          {primary.map((item) => (
-            <SideLink key={item.href} {...item} pathname={pathname} />
-          ))}
-          <div className="my-3 border-t" />
-          {toolTop.map((item) => (
-            <SideLink key={item.href} {...item} pathname={pathname} />
-          ))}
-          <div className="my-3 border-t" />
-          <SideLink {...toolRest[0]} pathname={pathname} />
-          <div className="my-3 border-t" />
-          <SideLink {...toolRest[1]} pathname={pathname} />
-          <SideLink {...templateLink} pathname={pathname} />
-          <SideLink {...toolRest[2]} pathname={pathname} />
-          <div className="mt-auto pt-4">
-            <LogoutButton className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent" />
+        <nav aria-label="Studio" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3">
+          <NavLinks pathname={pathname} />
+          <div className="mt-auto border-t border-[var(--studio-border)] pt-3">
+            <LogoutButton className="studio-nav-link w-full text-left" />
           </div>
         </nav>
       </aside>
-      <header className="sticky top-0 z-30 border-b bg-background md:hidden">
+      <header className="studio-topbar sticky top-0 z-30 border-b border-[var(--studio-border)] md:hidden">
         <div className="flex items-center justify-between gap-2 px-3 py-2">
           <div className="min-w-0">
-            <Link href="/admin" className="block truncate font-heading text-lg leading-tight">
+            <Link href="/admin" className="block truncate text-base font-bold leading-tight tracking-tight">
               Spangler Studio
             </Link>
-            <p className="truncate text-sm font-medium">{pageLabel(pathname)}</p>
+            <p className="truncate text-sm font-medium text-[var(--studio-muted)]">{pageLabel(pathname)}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="grid grid-cols-2 gap-1 text-[10px] leading-tight">
-              <Link href="/admin" className={`rounded px-1.5 py-1 ${active(pathname, "/admin") ? "bg-primary text-primary-foreground" : "bg-muted"}`}>Dashboard</Link>
-              <Link href="/admin/contacts" className={`rounded px-1.5 py-1 ${active(pathname, "/admin/contacts") ? "bg-primary text-primary-foreground" : "bg-muted"}`}>Contacts</Link>
-              <Link href="/admin/opportunities" className={`rounded px-1.5 py-1 ${active(pathname, "/admin/opportunities") ? "bg-primary text-primary-foreground" : "bg-muted"}`}>Opportunities</Link>
-              <Link href="/admin/conversations" className={`rounded px-1.5 py-1 ${active(pathname, "/admin/conversations") ? "bg-primary text-primary-foreground" : "bg-muted"}`}>Conversations</Link>
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label="Tools"
-                className={`inline-flex size-10 items-center justify-center rounded-md border ${toolsActive ? "bg-primary text-primary-foreground" : ""}`}
-              >
-                <SettingsIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuGroup>
-                  <ToolsMenu />
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger aria-label="Menu" className="inline-flex size-11 items-center justify-center rounded-xl border border-[var(--studio-border)] bg-white">
+              <MenuIcon className="size-5" strokeWidth={1.75} />
+            </SheetTrigger>
+            <SheetContent side="left" className="studio-shell w-[min(20rem,85vw)] gap-0 !bg-white p-0">
+              <SheetTitle className="flex h-[var(--studio-topbar-h)] items-center px-5 text-base font-bold">Spangler Studio</SheetTitle>
+              <div className="px-3 pb-2"><StudioSearch id="studio-search-menu" /></div>
+              <nav aria-label="Studio" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-4">
+                <NavLinks pathname={pathname} onNavigate={() => setOpen(false)} />
+                <div className="mt-4 border-t border-[var(--studio-border)] pt-3">
+                  <LogoutButton className="studio-nav-link w-full text-left" />
+                </div>
+              </nav>
+            </SheetContent>
+          </Sheet>
         </div>
       </header>
     </>

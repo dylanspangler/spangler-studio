@@ -214,7 +214,7 @@ export function DeliveryBuilder({ contacts, preview = false, lockedContactId, de
           </div>}
           {step===2 && <div className="space-y-3">
             <p className="text-sm font-medium">Client preview · {filmCount} {wedding ? (filmCount===1?"film":"films") : (filmCount===1?"item":"items")}</p>
-            <FilmGallery preview row={{couple_names:coupleNames,wedding_date:weddingDate,venue,highlight_1080:films.highlight1080,highlight_4k:films.highlight4k,ceremony:films.ceremony,reception:films.reception,kind,links_json:linksJson}} />
+            <div className="client-preview"><FilmGallery preview row={{couple_names:coupleNames,wedding_date:weddingDate,venue,highlight_1080:films.highlight1080,highlight_4k:films.highlight4k,ceremony:films.ceremony,reception:films.reception,kind,links_json:linksJson}} /></div>
             <p className="text-sm text-muted-foreground">Open each link above to check it works for the client.</p>
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

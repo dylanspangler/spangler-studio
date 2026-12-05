@@ -9,7 +9,7 @@ export default async function ContractPreview({ params }: { params: Promise<{ to
   return (
     <div className="space-y-4">
       <Link href="/admin/contracts" className="text-sm underline">Back to contracts</Link>
-      <ContractDocument token={token} preview />
+      <div className="client-preview"><ContractDocument token={token} preview /></div>
     </div>
   );
 }
