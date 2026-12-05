@@ -433,6 +433,28 @@ async function seedSampleProjects(wedding: Record<string,string>, business: Reco
     venue: "Morristown, NJ",
     token: "book_north",
   });
+  await contact({
+    id: "c_oak",
+    first: "Riley",
+    last: "Brooks",
+    email: "riley.brooks@example.com",
+    phone: "(555) 014-4502",
+    company: "Brooks & Hale Realty",
+    source: "demo",
+    tags: ["real-estate"],
+    fields: { services: "Listing photos, drone tour and video" },
+  });
+  await deal({
+    id: "d_oak",
+    contactId: "c_oak",
+    pipelineId: "pipe_realestate",
+    stageId: realestate["Delivered"],
+    title: "7 Oak Ridge Court, Chester",
+    cents: 65_000,
+    venue: "7 Oak Ridge Court, Chester, NJ",
+    date: inDays(-6),
+    token: "book_oak",
+  });
   await deal({
     id: "d_maple",
     contactId: "c_maple",
@@ -549,6 +571,31 @@ async function seedSampleProjects(wedding: Record<string,string>, business: Reco
       "https://drive.google.com/file/d/demo-reception/view",
       created,
     ],
+  );
+
+  // Realtor booking invoice waiting on the terms checkbox.
+  await insert(
+    `INSERT INTO invoices (id, contact_id, deal_id, title, amount_cents, status, token, due_at, kind, sent_at, created_at, ack_required)
+     VALUES ('inv_maple', 'c_maple', 'd_maple', 'Listing package — 18 Maple Lane, Clinton, NJ', 90000, 'sent', 'pay_maple', ?, 'deposit', ?, ?, 1)`,
+    [`${inDays(12)}T16:00:00.000Z`, created, created],
+  );
+  // Business production agreement sent and waiting for a signature.
+  await insert(
+    `INSERT INTO contracts (id, contact_id, deal_id, title, body, status, token, created_at)
+     VALUES ('ct_north', 'c_north', 'd_north', 'Production Services Agreement', 'Demo production agreement for Northbridge Architects.', 'sent', 'sign_north', ?)`,
+    [created],
+  );
+  // A delivered listing.
+  await insert(
+    `INSERT INTO deliveries (id, contact_id, deal_id, slug, couple_names, wedding_date, venue, highlight_1080, highlight_4k, ceremony, reception, published, created_at, kind, links_json)
+     VALUES ('del_oak', 'c_oak', 'd_oak', '7-oak-ridge-court', '7 Oak Ridge Court, Chester', ?, '7 Oak Ridge Court, Chester, NJ', '', '', '', '', 1, ?, 'realestate', ?)`,
+    [inDays(-6), created, JSON.stringify([
+      { key: "branded", label: "Branded video", url: "https://drive.google.com/file/d/demo-branded/view" },
+      { key: "unbranded", label: "Unbranded video (MLS)", url: "https://drive.google.com/file/d/demo-mls/view" },
+      { key: "social", label: "Vertical cuts for social", url: "https://drive.google.com/drive/folders/demo-social" },
+      { key: "photos", label: "Photo gallery", url: "https://drive.google.com/drive/folders/demo-photos" },
+      { key: "all", label: "Download everything", url: "https://drive.google.com/drive/folders/demo-all" },
+    ])],
   );
 
   await insert(

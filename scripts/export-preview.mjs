@@ -18,6 +18,7 @@ const token = await new SignJWT({role:'admin'}).setProtectedHeader({alg:'HS256'}
 const routes = new Set(['','contacts','conversations','opportunities','contracts','estimates','invoices','calendar','packages','templates','delivery','automations','preferences'].map(p=>'/admin'+(p?'/'+p:'')));
 for (const path of ["/","/book","/inquire","/inquire/thanks","/films","/packages","/faq","/media","/media/digital","/media/fpv","/media/real-estate","/media/about","/media/contact","/media/pricing"]) routes.add(path);
 routes.add("/admin/automations/templates");
+for (const doc of ["/pay/pay_maple", "/sign/sign_north", "/d/7-oak-ridge-court", "/admin/contacts/c_maple", "/admin/contacts/c_north", "/admin/contacts/c_oak", "/admin?pipeline=realestate", "/admin?pipeline=business"]) routes.add(doc);
 for(const slug of ['wedding','commercial','listing']) routes.add('/request/'+slug);
 for(const sort of ['recent','wedding','added','name']) routes.add('/admin/contacts?sort='+sort);
 for(const kind of ['business','realestate']) routes.add('/admin/opportunities?pipeline='+kind);
