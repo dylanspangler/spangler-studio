@@ -12,6 +12,7 @@ import {
   PackageIcon,
   ReceiptIcon,
   SettingsIcon,
+  PlugIcon,
   UsersIcon,
   WorkflowIcon,
   ClapperboardIcon,
@@ -42,6 +43,7 @@ const toolRest = [
   { href: "/admin/delivery", label: "Deliveries", icon: ClapperboardIcon },
   { href: "/admin/automations", label: "Automations", icon: WorkflowIcon },
   { href: "/admin/preferences", label: "Preferences", icon: SettingsIcon },
+  { href: "/admin/connections", label: "Connections", icon: PlugIcon },
 ];
 
 const templateLink = { href: "/admin/automations/templates", label: "Templates", icon: LayoutTemplateIcon };
@@ -100,6 +102,7 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
       {link(toolRest[1])}
       {link(templateLink)}
       {link(toolRest[2])}
+      {link(toolRest[3])}
     </>
   );
 }

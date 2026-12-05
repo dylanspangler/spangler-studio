@@ -1,7 +1,8 @@
 import { createHmac,timingSafeEqual } from "node:crypto";
 import { confirmStripeSession } from "@/lib/flows";
+import { connectionValue } from "@/lib/connections";
 export async function POST(request:Request) {
-  const key=process.env.STRIPE_WEBHOOK_SECRET;
+  const key=await connectionValue("STRIPE_WEBHOOK_SECRET");
   if(!key)return new Response("Webhook not configured",{status:503});
   const parts=(request.headers.get("stripe-signature")||"").split(",");
   const ts=parts.find(x=>x.startsWith("t="))?.slice(2);

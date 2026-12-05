@@ -6,6 +6,7 @@ import { ExperienceCheck } from "@/components/experience-check";
 import { existingFeedback, isDepositInvoice } from "@/lib/feedback";
 import { get } from "@/lib/db";
 import { confirmStripeSession } from "@/lib/flows";
+import { connectionValue } from "@/lib/connections";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,8 @@ export default async function PayPage({
 }) {
   const { token } = await params;
   const query = await searchParams;
-  if (query.session_id && process.env.STRIPE_SECRET_KEY) {
+  const stripeKey = await connectionValue("STRIPE_SECRET_KEY");
+  if (query.session_id && stripeKey) {
     await confirmStripeSession(token, query.session_id).catch(() => null);
   }
   const invoice = await get<InvoiceSummaryData & { id: string; kind: string | null; pipeline_kind: string | null; ack_required: number; ack_at: string | null }>(
@@ -41,7 +43,7 @@ export default async function PayPage({
       <PayPanel
         token={token}
         status={invoice.status}
-        stripeOn={Boolean(process.env.STRIPE_SECRET_KEY)}
+        stripeOn={Boolean(stripeKey)}
         termsRequired={Number(invoice.ack_required) === 1}
         acknowledgedAt={invoice.ack_at}
       />

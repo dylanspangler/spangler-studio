@@ -1,15 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { appUrl } from "./auth";
+import { connectionValue } from "./connections";
 
 export type EmailStatus = "dry_run" | "sent" | "failed";
 
 export async function deliverEmail(to: string, subject: string, body: string, idempotencyKey?:string) {
-  const key = process.env.RESEND_API_KEY;
+  const key = await connectionValue("RESEND_API_KEY");
   if (!key) {
     console.info(`[email:dry-run] to=${to} subject=${subject}`);
     return { status: "dry_run" as const, providerId: null as string | null, error: null as string | null };
   }
-  const from = process.env.EMAIL_FROM || "DS Wedding Films <onboarding@resend.dev>";
+  const from = (await connectionValue("EMAIL_FROM")) || "DS Wedding Films <onboarding@resend.dev>";
   let response: Response;
   try {
     response = await fetch("https://api.resend.com/emails", {

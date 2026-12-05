@@ -3,6 +3,7 @@ import { get } from "@/lib/db";
 import { acknowledgeInvoiceTerms, confirmStripeSession, markInvoicePaid, startStripeCheckout } from "@/lib/flows";
 import { clientAddress } from "@/lib/rate-limit";
 import { realtorTermsText, realtorTermsVersion } from "@/lib/terms";
+import { connectionValue } from "@/lib/connections";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { token?: string; sessionId?: string; mock?: boolean; acknowledged?: boolean; acknowledgeOnly?: boolean } | null;
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
     }
     if (body.acknowledgeOnly) return NextResponse.json({ ok: true, acknowledged: true });
     if (body.mock) {
-      if (process.env.STRIPE_SECRET_KEY || process.env.NODE_ENV==="production") {
+      if ((await connectionValue("STRIPE_SECRET_KEY")) || process.env.NODE_ENV==="production") {
         return NextResponse.json({ error: "Stripe is configured. Use checkout." }, { status: 400 });
       }
       await markInvoicePaid(body.token, "local test mode");

@@ -23,6 +23,7 @@ import { deliverEmail, followUpDelayMs, mergeTemplate, newId, publicUrl } from "
 import { bufferedCallBounds, formatWhen } from "./booking";
 import { validateInvoiceDetails, type InvoiceDetails } from "./invoice-details";
 import type { ImportedContact } from "./csv";
+import { connectionValue } from "./connections";
 
 const NURTURE_STOP_STAGES = new Set([
   "Appointment Booked",
@@ -1023,11 +1024,11 @@ export async function startStripeCheckout(token: string, origin: string) {
   const ack = await get<{ ack_required: number; ack_at: string | null }>("SELECT ack_required, ack_at FROM invoices WHERE id = ?", [invoice.id]);
   if (Number(ack?.ack_required) === 1 && !ack?.ack_at) throw new Error("Please read and acknowledge the service terms first.");
   if (!invoice.amount_cents) throw new Error("This invoice has no amount yet. Set the package price on the deal, then send a new agreement.");
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = await connectionValue("STRIPE_SECRET_KEY");
   if (!key && process.env.NODE_ENV==="production") throw Error("Online checkout is not connected yet.");
   if (!key) return { mode: "mock" as const, url: null };
-  if (key.startsWith("sk_live_") && process.env.STRIPE_ALLOW_LIVE !== "1") {
-    throw new Error("Live Stripe keys are blocked. Use a test key, or set STRIPE_ALLOW_LIVE=1 when you mean to charge real cards.");
+  if (key.includes("_live_") && (await connectionValue("STRIPE_ALLOW_LIVE")) !== "1") {
+    throw new Error("Live Stripe keys are blocked. Use a test key, or turn on real charges in Connections when you mean to charge real cards.");
   }
   const body = new URLSearchParams({
     mode: "payment",
@@ -1056,7 +1057,7 @@ export async function startStripeCheckout(token: string, origin: string) {
 }
 
 export async function confirmStripeSession(token: string, sessionId: string) {
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = await connectionValue("STRIPE_SECRET_KEY");
   if (!key) throw new Error("Stripe is not configured.");
   if (!/^cs_[a-zA-Z0-9_]+$/.test(sessionId)) throw Error("Invalid checkout session.");
   const response = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}`, {
@@ -1065,7 +1066,7 @@ export async function confirmStripeSession(token: string, sessionId: string) {
   const payload = (await response.json()) as { payment_status?: string; currency?:string; amount_total?:number; livemode?:boolean; metadata?: { invoiceToken?: string } };
   if (!response.ok) throw new Error("Could not confirm the Stripe session.");
   const invoice=await get<{amount_cents:number}>("SELECT amount_cents FROM invoices WHERE token=?",[token]);
-  if (!invoice || payload.metadata?.invoiceToken !== token || payload.currency!=="usd" || payload.amount_total!==invoice.amount_cents || (payload.livemode && process.env.STRIPE_ALLOW_LIVE!=="1")) {
+  if (!invoice || payload.metadata?.invoiceToken !== token || payload.currency!=="usd" || payload.amount_total!==invoice.amount_cents || (payload.livemode && (await connectionValue("STRIPE_ALLOW_LIVE"))!=="1")) {
     throw new Error("This payment does not match the invoice.");
   }
   if (payload.payment_status === "paid") {

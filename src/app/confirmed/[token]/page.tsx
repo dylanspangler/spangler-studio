@@ -7,6 +7,7 @@ import { confirmStripeSession } from "@/lib/flows";
 import { formatMoney } from "@/lib/money";
 import { ExperienceCheck } from "@/components/experience-check";
 import { existingFeedback } from "@/lib/feedback";
+import { connectionValue } from "@/lib/connections";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: { absolute: "Payment received" }, robots: { index: false, follow: false } };
@@ -25,7 +26,7 @@ export default async function ConfirmedPage({
 }) {
   const { token } = await params;
   const query = await searchParams;
-  const returningFromCheckout = Boolean(query.session_id && process.env.STRIPE_SECRET_KEY);
+  const returningFromCheckout = Boolean(query.session_id && (await connectionValue("STRIPE_SECRET_KEY")));
   if (returningFromCheckout) {
     await confirmStripeSession(token, query.session_id!).catch(() => null);
   }
