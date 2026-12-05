@@ -144,18 +144,13 @@ export function AdminNav() {
         </nav>
       </aside>
       <header className="studio-topbar sticky top-0 z-30 border-b border-[var(--studio-border)] md:hidden">
-        <div className="flex items-center justify-between gap-2 px-3 py-2">
-          <div className="min-w-0">
-            <Link href="/admin" className="block truncate text-base font-bold leading-tight tracking-tight">
-              Spangler Studio
-            </Link>
-            <p className="truncate text-sm font-medium text-[var(--studio-muted)]">{pageLabel(pathname)}</p>
-          </div>
+        <div className="flex items-center gap-3 px-3 py-2">
           <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger aria-label="Menu" className="inline-flex size-11 items-center justify-center rounded-xl border border-[var(--studio-border)] bg-white">
+            <SheetTrigger aria-label="Menu" className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-[var(--studio-border)] bg-white">
               <MenuIcon className="size-5" strokeWidth={1.75} />
             </SheetTrigger>
-            <SheetContent side="left" className="studio-shell w-[min(20rem,85vw)] gap-0 !bg-white p-0">
+            {/* Focus the panel itself, not the search box, so the keyboard opens only when search is tapped. */}
+            <SheetContent side="left" className="studio-shell w-[min(20rem,85vw)] gap-0 !bg-white p-0" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}>
               <SheetTitle className="flex h-[var(--studio-topbar-h)] items-center px-5 text-base font-bold">Spangler Studio</SheetTitle>
               <div className="px-3 pb-2"><StudioSearch id="studio-search-menu" /></div>
               <nav aria-label="Studio" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-4">
@@ -166,6 +161,12 @@ export function AdminNav() {
               </nav>
             </SheetContent>
           </Sheet>
+          <div className="min-w-0 flex-1 text-right">
+            <Link href="/admin" className="block truncate text-base font-bold leading-tight tracking-tight">
+              Spangler Studio
+            </Link>
+            <p className="truncate text-sm font-medium text-[var(--studio-muted)]">{pageLabel(pathname)}</p>
+          </div>
         </div>
       </header>
     </>
