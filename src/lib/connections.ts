@@ -11,6 +11,7 @@ export const connectionNames = [
   "STRIPE_ALLOW_LIVE",
   "RESEND_API_KEY",
   "EMAIL_FROM",
+  "EMAIL_FROM_WEDDING",
 ] as const;
 export type ConnectionName = (typeof connectionNames)[number];
 

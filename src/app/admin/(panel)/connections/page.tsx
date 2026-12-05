@@ -38,12 +38,13 @@ function KeyField({ name, label, state, placeholder, help }: { name: ConnectionN
 
 export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const query = await searchParams;
-  const [stripe, webhook, live, resend, from] = await Promise.all([
+  const [stripe, webhook, live, resend, from, weddingFrom] = await Promise.all([
     connectionState("STRIPE_SECRET_KEY"),
     connectionState("STRIPE_WEBHOOK_SECRET"),
     connectionState("STRIPE_ALLOW_LIVE", true),
     connectionState("RESEND_API_KEY"),
     connectionState("EMAIL_FROM", true),
+    connectionState("EMAIL_FROM_WEDDING", true),
   ]);
   const stripeOn = stripe.source === "environment" || stripe.source === "saved";
   const stripeLiveKey = (await connectionValue("STRIPE_SECRET_KEY")).includes("_live_");
@@ -122,10 +123,12 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
         const text = (name: string) => String(formData.get(name) ?? "").trim();
         let message = "Email settings saved.";
         try {
-          if (!process.env.EMAIL_FROM) {
-            const sender = text("EMAIL_FROM");
-            if (sender && !/^[^<>@]*<[^<>@\s]+@[^<>@\s]+\.[a-z]{2,}>$|^[^<>@\s]+@[^<>@\s]+\.[a-z]{2,}$/i.test(sender)) throw new Error('Write the sender like: Dylan Spangler <dylan@yourdomain.com>');
-            await saveConnectionValue("EMAIL_FROM", sender);
+          const senderPattern = /^[^<>@]*<[^<>@\s]+@[^<>@\s]+\.[a-z]{2,}>$|^[^<>@\s]+@[^<>@\s]+\.[a-z]{2,}$/i;
+          for (const name of ["EMAIL_FROM", "EMAIL_FROM_WEDDING"] as const) {
+            if (process.env[name]) continue;
+            const sender = text(name);
+            if (sender && !senderPattern.test(sender)) throw new Error("Write the sender like: Dylan Spangler <dylan@yourdomain.com>");
+            await saveConnectionValue(name, sender);
           }
           if (formData.get("RESEND_API_KEY__remove") === "on") await saveConnectionValue("RESEND_API_KEY", "");
           else if (text("RESEND_API_KEY")) {
@@ -146,7 +149,11 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
         <label className="flex flex-col gap-1 text-sm font-medium">Send emails from
           <input name="EMAIL_FROM" defaultValue={from.source === "saved" ? from.hint : ""} disabled={from.source === "environment"} placeholder="Dylan Spangler <dylan@spanglermediaco.com>" className="h-10 rounded-md border px-2 text-sm" />
         </label>
-        <p className="-mt-2 text-xs text-muted-foreground">{from.source === "environment" ? `Set in Vercel: ${from.hint}` : "Client replies go to this address."} Resend only sends from a domain you&apos;ve verified there (Resend → Domains → add your domain, then add the DNS records it lists in Google Workspace&apos;s domain settings).</p>
+        <label className="flex flex-col gap-1 text-sm font-medium">Send wedding emails from <span className="font-normal text-muted-foreground">(optional)</span>
+          <input name="EMAIL_FROM_WEDDING" defaultValue={weddingFrom.source === "saved" ? weddingFrom.hint : ""} disabled={weddingFrom.source === "environment"} placeholder="DS Wedding Films <weddings@spanglermediaco.com>" className="h-10 rounded-md border px-2 text-sm" />
+        </label>
+        <p className="-mt-2 text-xs text-muted-foreground">Couples get emails from this address; real estate and business clients get the one above. Leave it blank to send everything from the main address. Replies to an alias like weddings@ still land in your main inbox.</p>
+        <p className="text-xs text-muted-foreground">{from.source === "environment" ? `Set in Vercel: ${from.hint}` : "Client replies go to this address."} Resend only sends from a domain you&apos;ve verified there (Resend → Domains → add your domain, then add the DNS records it lists in Google Workspace&apos;s domain settings).</p>
         <KeyField name="RESEND_API_KEY" label="Resend API key" state={resend} placeholder="re_…" help={<>In Resend: API Keys → Create. Saving checks the key and whether your domain is verified.</>} />
         <button className={button}>Save email</button>
       </form>

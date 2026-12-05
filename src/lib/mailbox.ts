@@ -95,6 +95,15 @@ export async function threadFor(contactId: string): Promise<ThreadMessage[]> {
   return messages.sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/** Is this a wedding client? Uses the chosen project, else the contact's newest one. */
+async function weddingClient(contactId: string, dealId: string | null) {
+  const row = await get<{ kind: string }>(
+    `SELECT p.kind FROM deals d JOIN pipelines p ON p.id = d.pipeline_id WHERE d.contact_id = ? ${dealId ? "AND d.id = ?" : ""} ORDER BY d.created_at DESC LIMIT 1`,
+    dealId ? [contactId, dealId] : [contactId],
+  );
+  return row?.kind === "wedding";
+}
+
 export async function sendReply(contactId: string, subject: string, body: string, dealId: string | null = null) {
   const contact = await get<ContactRow>("SELECT * FROM contacts WHERE id = ?", [contactId]);
   if (!contact) throw new Error("Contact not found.");
@@ -106,7 +115,7 @@ export async function sendReply(contactId: string, subject: string, body: string
   const text = signature ? `${textBody}\n\n${signature}` : textBody;
   const title = subject.trim() || `Note from DS Wedding Films`;
   const result = contact.email
-    ? await deliverEmail(contact.email, title, text)
+    ? await deliverEmail(contact.email, title, text, undefined, { wedding: await weddingClient(contactId, dealId) })
     : { status: "failed" as const, providerId: null, error: "Contact has no email address." };
   await run(
     `INSERT INTO email_log (id, contact_id, deal_id, template_key, to_email, subject, body, status, provider_id, error, direction, created_at)

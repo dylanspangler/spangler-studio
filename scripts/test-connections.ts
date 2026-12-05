@@ -51,6 +51,12 @@ async function main() {
     assert.equal(result.status, "sent");
     assert.equal(sent!.auth, "Bearer re_test_SECRETVALUE1234", "the saved key is used");
     assert.equal(sent!.body.from, "Dylan Spangler <dylan@spanglermediaco.com>", "the saved sender is used");
+    await c.saveConnectionValue("EMAIL_FROM_WEDDING", "DS Wedding Films <weddings@spanglermediaco.com>");
+    c.clearConnectionCache();
+    await deliverEmail("couple@example.com", "Hello", "Body", undefined, { wedding: true });
+    assert.equal(sent!.body.from, "DS Wedding Films <weddings@spanglermediaco.com>", "couples get the wedding sender");
+    await deliverEmail("agent@example.com", "Hello", "Body");
+    assert.equal(sent!.body.from, "Dylan Spangler <dylan@spanglermediaco.com>", "everyone else gets the main sender");
     globalThis.fetch = realFetch;
 
     // A new SESSION_SECRET makes old keys unreadable, and email falls back to logging instead of failing oddly.

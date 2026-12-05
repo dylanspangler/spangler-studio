@@ -1,4 +1,4 @@
-import { all,run } from "./db";
+import { all,get,run } from "./db";
 import { deliverEmail,publicUrl } from "./mail";
 import { projectKey } from "./project-hub";
 import { formatWhen } from "./booking";
@@ -24,7 +24,8 @@ export async function sendClientReminders(now:Date){
    const subject=r.kind==="call"?"Reminder: your call with Dylan":r.kind==="late"?"Payment reminder: "+r.title+" is past due":"Upcoming payment: "+r.title;
    const link=r.kind==="call"?publicUrl("/project/"+await projectKey(r.deal_id)):publicUrl("/pay/"+r.token);
    const body=r.kind==="call"?"Your call is scheduled for "+formatWhen(r.when_at)+". Manage your appointment here: "+link:r.title+(r.kind==="late"?" was due ":" is due ")+new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",dateStyle:"long"}).format(new Date(r.when_at))+". View and pay your invoice here: "+link+"\n\nIf you've already paid, thank you, and please ignore this note.\n\nDylan";
-   const sent=await deliverEmail(r.email,subject,body,"studio-"+Buffer.from(r.id).toString("base64url"));
+   const kind=await get<{kind:string}>("SELECT p.kind FROM deals d JOIN pipelines p ON p.id=d.pipeline_id WHERE d.id=?",[r.deal_id]);
+   const sent=await deliverEmail(r.email,subject,body,"studio-"+Buffer.from(r.id).toString("base64url"),{wedding:kind?.kind==="wedding"});
    await run("UPDATE client_reminders SET state=?,touched=? WHERE id=?",[sent.status,now.toISOString(),r.id]);
    await run("INSERT INTO email_log(id,contact_id,deal_id,template_key,to_email,subject,body,status,created_at,error,provider_id) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,error=excluded.error,provider_id=excluded.provider_id,created_at=excluded.created_at",["reminder-"+r.id,r.contact_id,r.deal_id,"client_reminder",r.email,subject,body,sent.status,now.toISOString(),sent.error,sent.providerId]);
    results.push({id:r.id,status:sent.status,detail:subject});

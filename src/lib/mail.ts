@@ -4,13 +4,14 @@ import { connectionValue } from "./connections";
 
 export type EmailStatus = "dry_run" | "sent" | "failed";
 
-export async function deliverEmail(to: string, subject: string, body: string, idempotencyKey?:string) {
+/** Wedding clients get the wedding sender (for example weddings@) when one is saved; everyone else gets the main one. */
+export async function deliverEmail(to: string, subject: string, body: string, idempotencyKey?:string, options: { wedding?: boolean } = {}) {
   const key = await connectionValue("RESEND_API_KEY");
   if (!key) {
     console.info(`[email:dry-run] to=${to} subject=${subject}`);
     return { status: "dry_run" as const, providerId: null as string | null, error: null as string | null };
   }
-  const from = (await connectionValue("EMAIL_FROM")) || "DS Wedding Films <onboarding@resend.dev>";
+  const from = (options.wedding ? await connectionValue("EMAIL_FROM_WEDDING") : "") || (await connectionValue("EMAIL_FROM")) || "DS Wedding Films <onboarding@resend.dev>";
   let response: Response;
   try {
     response = await fetch("https://api.resend.com/emails", {

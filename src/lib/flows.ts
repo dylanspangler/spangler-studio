@@ -273,7 +273,7 @@ export async function sendTemplate(
   if (!to) {
     error = "Contact has no email address.";
   } else {
-    const result = await deliverEmail(to, subject, body);
+    const result = await deliverEmail(to, subject, body, undefined, { wedding: pipeline?.kind === "wedding" });
     status = result.status;
     providerId = result.providerId;
     error = result.error;
