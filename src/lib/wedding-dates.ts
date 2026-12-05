@@ -6,6 +6,9 @@ import { calendarFetch, googleCalendarAuthorized } from "./calendar";
 
 export type DateStatus = "available" | "booked" | "unchecked";
 export type Referral = { name: string; website: string; discount: string };
+/** A saved referral. Only the ones marked to show are offered to couples. */
+export type SavedReferral = Referral & { show: boolean };
+export const maxReferrals = 12;
 
 const bookedStages = ["Contract Signed", "Deposit Paid"];
 const cache = new Map<string, { status: DateStatus; until: number }>();
@@ -80,15 +83,22 @@ export function clearDateCache() {
   vmdId = undefined;
 }
 
-export async function loadReferrals(): Promise<Referral[]> {
+export async function loadReferrals(): Promise<SavedReferral[]> {
   const row = await get<{ value: string }>("SELECT value FROM settings WHERE key = 'date_referrals'");
   if (!row) return [];
   try {
-    const parsed = JSON.parse(row.value) as Referral[];
-    return parsed.filter(item => item && item.name?.trim()).slice(0, 2);
+    const parsed = JSON.parse(row.value) as Partial<SavedReferral>[];
+    return parsed.filter(item => item && item.name?.trim()).slice(0, maxReferrals).map(item => ({
+      name: String(item.name), website: String(item.website ?? ""), discount: String(item.discount ?? ""), show: item.show !== false,
+    }));
   } catch {
     return [];
   }
+}
+
+/** What a couple sees on a booked date: only the referrals marked to show, in the saved order. */
+export async function couplesReferrals(): Promise<Referral[]> {
+  return (await loadReferrals()).filter(item => item.show).map(({ name, website, discount }) => ({ name, website, discount }));
 }
 
 function cleanWebsite(value: string) {
@@ -103,13 +113,13 @@ function cleanWebsite(value: string) {
   }
 }
 
-export async function saveReferrals(items: Referral[]) {
-  const clean = items.slice(0, 2).map(item => ({
+export async function saveReferrals(items: (Referral & { show?: boolean })[]) {
+  const clean = items.map(item => ({
     name: item.name.trim().slice(0, 80),
     website: cleanWebsite(item.website).slice(0, 300),
     discount: item.discount.trim().slice(0, 40),
-  })).filter(item => item.name);
+    show: item.show !== false,
+  })).filter(item => item.name).slice(0, maxReferrals);
   await run("INSERT INTO settings (key, value) VALUES ('date_referrals', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [JSON.stringify(clean)]);
   return clean;
 }
-

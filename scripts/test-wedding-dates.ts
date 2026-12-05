@@ -1,5 +1,5 @@
 // Booked wedding dates: the VMD calendar and signed weddings block a date, couples see only open/booked,
-// a booked date cannot be inquired about, and the two referrals come back instead.
+// a booked date cannot be inquired about, and the ticked referrals come back instead.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,13 +28,24 @@ async function main() {
     await dates.saveReferrals([
       { name: "  Northlight Films ", website: "northlight.example", discount: "10%" },
       { name: "Harbor Wedding Co.", website: "javascript:alert(1)", discount: "$250" },
+      { name: "Paused Films", website: "paused.example", discount: "5%", show: false },
+      { name: "   ", website: "blank.example", discount: "" },
+    ]);
+    assert.equal((await dates.loadReferrals()).length, 3, "every named referral is kept, blank rows dropped");
+    await dates.saveReferrals(Array.from({ length: 20 }, (_, i) => ({ name: `Extra ${i}`, website: "", discount: "" })));
+    assert.equal((await dates.loadReferrals()).length, dates.maxReferrals, "saving stops at the cap");
+    await dates.saveReferrals([
+      { name: "  Northlight Films ", website: "northlight.example", discount: "10%" },
+      { name: "Harbor Wedding Co.", website: "javascript:alert(1)", discount: "$250" },
+      { name: "Paused Films", website: "paused.example", discount: "5%", show: false },
       { name: "A third one", website: "", discount: "" },
     ]);
-    const referrals = await dates.loadReferrals();
+    const referrals = await dates.couplesReferrals();
     assert.deepEqual(referrals, [
       { name: "Northlight Films", website: "https://northlight.example/", discount: "10%" },
       { name: "Harbor Wedding Co.", website: "", discount: "$250" },
-    ], "two referrals at most, trimmed, unsafe links dropped");
+      { name: "A third one", website: "", discount: "" },
+    ], "couples see only ticked referrals, in order, trimmed, unsafe links dropped");
 
     // Without Google: only signed weddings block a date.
     const signed = await flows.createLead({ kind: "wedding", fullName: "Jordan Hale", email: "jordan@example.com", phone: "555 010 3000", eventDate: "2027-06-12", venue: "The Orchard", silent: true });
@@ -46,7 +57,7 @@ async function main() {
     const blocked = await send("2027-06-12", 1);
     assert.equal(blocked.status, 409);
     const body = await blocked.json();
-    assert.ok(body.booked && body.referrals.length === 2, "the inquiry is refused with the referrals");
+    assert.ok(body.booked && body.referrals.length === 3 && !body.referrals.some((item: { name: string }) => item.name === "Paused Films"), "the inquiry is refused with the ticked referrals only");
     assert.ok(!(await get("SELECT id FROM contacts WHERE email='avery1@example.com'")), "no lead is created for a booked date");
     assert.equal((await send("2027-06-19", 2)).status, 200, "an unchecked date still goes through");
 
@@ -85,7 +96,7 @@ async function main() {
     assert.deepEqual(asked, ["2027-01-16T05:00:00.000Z|2027-01-17T05:00:00.000Z", "2027-07-24T04:00:00.000Z|2027-07-25T04:00:00.000Z"]);
     globalThis.fetch = realFetch;
 
-    console.log("Passed booked wedding dates: signed weddings and the VMD calendar block a date, couples see only open or booked, booked inquiries are refused with two safe referrals.");
+    console.log("Passed booked wedding dates: signed weddings and the VMD calendar block a date, couples see only open or booked, booked inquiries are refused with the ticked, safe referrals.");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

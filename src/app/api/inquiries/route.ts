@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createLead } from "@/lib/flows";
 import { databaseSetupError } from "@/lib/db";
 import { allowAttempt, clientAddress } from "@/lib/rate-limit";
-import { loadReferrals, weddingDateStatus } from "@/lib/wedding-dates";
+import { couplesReferrals, weddingDateStatus } from "@/lib/wedding-dates";
 
 export async function POST(request: Request) {
   const setup = databaseSetupError();
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   }
   if (phone.length < 7) return NextResponse.json({ error: "Add a phone number." }, { status: 400 });
   if (kind === "wedding" && (await weddingDateStatus(eventDate)) === "booked") {
-    return NextResponse.json({ error: "Dylan is already booked on that date.", booked: true, referrals: await loadReferrals() }, { status: 409 });
+    return NextResponse.json({ error: "Dylan is already booked on that date.", booked: true, referrals: await couplesReferrals() }, { status: 409 });
   }
   try {
     const result = await createLead({

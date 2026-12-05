@@ -1,7 +1,8 @@
 import { loadAvailability } from "@/lib/calendar";
 import { loadProfile } from "@/lib/profile";
 import { googleCalendarAuthorized } from "@/lib/calendar";
-import { loadReferrals } from "@/lib/wedding-dates";
+import { loadReferrals, maxReferrals } from "@/lib/wedding-dates";
+import { ReferralList } from "@/components/admin/referral-list";
 import { loadReviewLinks } from "@/lib/reviews";
 
 export const dynamic = "force-dynamic";
@@ -131,27 +132,21 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
           const { saveReferrals } = await import("@/lib/wedding-dates");
           if (!(await isAdmin())) redirect("/admin/login");
           const text = (name: string) => String(formData.get(name) ?? "");
-          await saveReferrals([0, 1].map((index) => ({ name: text(`name${index}`), website: text(`website${index}`), discount: text(`discount${index}`) })));
+          const keys = text("refRows").split(",").filter((key) => /^\d+$/.test(key));
+          await saveReferrals(keys.map((key) => ({ name: text(`ref_${key}_name`), website: text(`ref_${key}_website`), discount: text(`ref_${key}_discount`), show: formData.get(`ref_${key}_show`) === "on" })));
           redirect("/admin/preferences?saved=1#referrals");
         }}
       >
         <div>
           <h2 className="font-medium">Booked wedding dates</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            When a couple picks a date that is busy on your VMD calendar, or that already has a signed wedding, the inquiry form says you are booked and shows these two videographers instead. Couples only ever see &quot;open&quot; or &quot;booked&quot;, never your events.
+            When a couple picks a date that is busy on your VMD calendar, or that already has a signed wedding, the inquiry form says you are booked and shows the videographers you tick below instead, in this order. Two or three is plenty for a couple to choose from; untick one to pause it without losing it. Couples only ever see &quot;open&quot; or &quot;booked&quot;, never your events.
           </p>
           <p className={`mt-2 text-sm ${calendarOn ? "text-[var(--studio-success)]" : "text-[var(--studio-warning)]"}`}>
             {calendarOn ? "Google Calendar is connected. Busy events on VMD block a date; holds and notes set to Free do not." : "Google Calendar is not connected yet, so only weddings signed in the studio block a date."}
           </p>
         </div>
-        {[0, 1].map((index) => (
-          <fieldset key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
-            <legend className="px-1 text-sm font-medium">Referral {index + 1}</legend>
-            <label className="flex flex-col gap-1 text-sm">Videographer<input name={`name${index}`} defaultValue={referrals[index]?.name ?? ""} placeholder="Business name" className="h-10 rounded-md border px-2" /></label>
-            <label className="flex flex-col gap-1 text-sm">Website<input name={`website${index}`} defaultValue={referrals[index]?.website ?? ""} placeholder="theirsite.com" className="h-10 rounded-md border px-2" /></label>
-            <label className="flex flex-col gap-1 text-sm">Discount<input name={`discount${index}`} defaultValue={referrals[index]?.discount ?? ""} placeholder="10% or $250" className="h-10 rounded-md border px-2" /></label>
-          </fieldset>
-        ))}
+        <ReferralList key={JSON.stringify(referrals)} initial={referrals} max={maxReferrals} />
         <button className="h-10 rounded-md bg-primary px-4 text-sm text-primary-foreground">Save referrals</button>
       </form>
     </div>
